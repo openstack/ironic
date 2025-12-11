@@ -15,6 +15,10 @@ Constants for bare metal node states.
 
 This module contains only state constant definitions with no executable code.
 For the state machine implementation, see ironic.common.states.
+
+NOTE(JayF): This file is synced over to Nova's Ironic Virt Driver. Any changes
+            to this file, once merged, should lead to it being re-proposed in
+            Nova as nova/virt/ironic/ironic_states.py.
 """
 
 #####################
