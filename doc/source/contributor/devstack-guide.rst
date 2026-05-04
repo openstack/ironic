@@ -6,9 +6,9 @@ Deploying Ironic with DevStack
 
 DevStack may be configured to deploy Ironic, setup Nova to use the Ironic
 driver and provide hardware resources (network, baremetal compute nodes)
-using a combination of OpenVSwitch and libvirt.  It is highly recommended
-to deploy on an expendable virtual machine and not on your personal work
-station.
+using a combination of Open vSwitch (OVS or OVN) and libvirt. It is
+highly recommended to deploy on an expendable virtual machine and not on
+your personal work station.
 
 Ironic has a much smaller support envelope than devstack generally. For
 best results, use Ubuntu 24.04 (Noble) as the base OS for your devstack
@@ -143,9 +143,11 @@ hardware type by default::
     IPV4_ADDRS_SAFE_TO_USE=10.1.0.0/20
     NETWORK_GATEWAY=10.1.0.1
 
-    Q_AGENT=openvswitch
-    Q_ML2_PLUGIN_MECHANISM_DRIVERS=openvswitch
-    Q_ML2_TENANT_NETWORK_TYPE=vxlan
+    # Networking configuration. DevStack defaults to OVN. To use the
+    # legacy OVS agent instead, uncomment the lines below.
+    # Q_AGENT=openvswitch
+    # Q_ML2_PLUGIN_MECHANISM_DRIVERS=openvswitch
+    # Q_ML2_TENANT_NETWORK_TYPE=vxlan
 
     # Log all output to files
     LOGFILE=/opt/stack/devstack.log
@@ -192,20 +194,23 @@ enabled and use the ``ipmi`` hardware type with this config::
     # Disable Cinder
     disable_service cinder c-sch c-api c-vol
 
-    # Configure networking by disabling OVN and enabling Neutron w/OVS.
-    disable_service ovn-controller
-    disable_service ovn-northd
-    disable_service neutron-ovn-agent
-
-    enable_service neutron-agent q-agt
-    enable_service neutron-dhcp q-dhcp
-    enable_service neutron-l3 q-l3
-    enable_service neutron-metadata-agent q-meta
-    enable_service neutron-api q-svc
-    Q_AGENT=openvswitch
-    Q_ML2_PLUGIN_MECHANISM_DRIVERS="openvswitch"
-    Q_ML2_TENANT_NETWORK_TYPE="vxlan"
-    Q_USE_SECGROUP="False"
+    # Networking configuration. DevStack defaults to OVN. If you need
+    # to use the legacy OVS agent instead, uncomment the block below
+    # to disable OVN and enable OVS.
+    #
+    # disable_service ovn-controller ovn-northd
+    # disable_service q-ovn-agent neutron-ovn-agent
+    # disable_service q-ovn-metadata-agent neutron-ovn-metadata-agent
+    #
+    # enable_service neutron-agent q-agt
+    # enable_service neutron-dhcp q-dhcp
+    # enable_service neutron-l3 q-l3
+    # enable_service neutron-metadata-agent q-meta
+    # enable_service neutron-api q-svc
+    # Q_AGENT=openvswitch
+    # Q_ML2_PLUGIN_MECHANISM_DRIVERS="openvswitch"
+    # Q_ML2_TENANT_NETWORK_TYPE="vxlan"
+    # Q_USE_SECGROUP="False"
 
     # By default, devstack assumes you have IPv4 and IPv6 access. If you are on
     # a host with IPv6 disabled, set the value below.

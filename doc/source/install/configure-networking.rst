@@ -12,14 +12,14 @@ as the underlying resources to provision the node must be available for
 successful operations.
 
 
-.. Warning:: This documentation is geared for use of OVS with Neutron along
-             with the ``neutron-dhcp-agent``. It *is* possible to use OVN
-             with ``neutron-dhcp-agent``, and depending on version of OVN
-             and Neutron, OVN's own DHCP service for IPv4 clients, but that
-             is considered an advanced topic, and we encourage operators
-             interested in use of OVN to fully understand it's capabilities
-             and state before attempting to utilize such a configuration.
-             Please see :doc:`/admin/ovn-networking` for more details.
+.. Note:: The examples in this document primarily illustrate the OVS
+          (Open vSwitch) networking configuration with the
+          ``neutron-dhcp-agent``. OVN is the successor to OVS and is the
+          recommended direction for new deployments. Operators using OVN
+          should consult :doc:`/admin/ovn-networking` for guidance on
+          OVN-specific configuration, capabilities, and known
+          considerations. Where applicable, OVN equivalents are noted
+          inline below.
 
 It is recommended to use the baremetal ML2 mechanism driver and L2 agent for
 proper integration with the Networking service. Documentation regarding
@@ -54,15 +54,26 @@ An example of this is shown in the :ref:`enrollment` section.
       [ml2]
       type_drivers = flat
       project_network_types = flat
+      # For OVS:
       mechanism_drivers = openvswitch,baremetal
+      # For OVN:
+      # mechanism_drivers = ovn,baremetal
 
       [ml2_type_flat]
       flat_networks = physnet1
 
+      # OVS security group configuration. When using OVN, security
+      # groups are handled by OVN's ACL system and this section is
+      # not required.
       [securitygroup]
       firewall_driver = neutron.agent.linux.iptables_firewall.OVSHybridIptablesFirewallDriver
       enable_security_group = True
 
+      # For OVS, configure bridge mappings under the [ovs] section.
+      # For OVN, bridge mappings are configured in the
+      # ``ovn-bridge-mappings`` key on the Open vSwitch database
+      # via ``ovs-vsctl set open .
+      # external-ids:ovn-bridge-mappings=physnet1:br-eth2``.
       [ovs]
       bridge_mappings = physnet1:br-eth2
       # Replace eth2 with the interface on the neutron node which you
@@ -92,11 +103,20 @@ An example of this is shown in the :ref:`enrollment` section.
    by adding the [ovs] section described in the previous step, and restart the
    neutron-openvswitch-agent.
 
+   .. note:: This step is specific to OVS. When using OVN, the
+             ``ovn-controller`` service handles bridge mappings
+             automatically based on the Open vSwitch external-ids
+             configuration.
+
 #. Add the integration bridge to Open vSwitch:
 
    .. code-block:: console
 
       $ ovs-vsctl add-br br-int
+
+   .. note:: When using OVN, ``br-int`` is managed by ``ovn-controller``
+             and is created automatically. You should not need to create
+             it manually.
 
 #. Create the br-eth2 network bridge to handle communication between the
    OpenStack services (and the Bare Metal services) and the bare metal nodes
@@ -108,6 +128,12 @@ An example of this is shown in the :ref:`enrollment` section.
 
       $ ovs-vsctl add-br br-eth2
       $ ovs-vsctl add-port br-eth2 eth2
+
+   .. note:: With OVS, you are explicitly wiring in an external bridge
+             for packet handling. With OVN, ``br-ex`` serves this role
+             and is handled by ``ovn-controller`` when properly
+             configured. Custom bridges can still be defined with OVN,
+             but the general bridge usage leverages ``br-ex``.
 
 #. Restart the Open vSwitch agent:
 
