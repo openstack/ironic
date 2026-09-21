@@ -1,0 +1,20 @@
+---
+upgrade:
+  - |
+    The ``[ansible]allow_node_python_interpreter_override`` option now defaults
+    to ``False``. As a result, the per-node ``ansible_python_interpreter``
+    value in a node's ``driver_info`` is ignored by default, and the ``ansible``
+    deploy interface uses only the conductor-configured
+    ``[ansible]default_python_interpreter``. Deployments that rely on per-node
+    interpreter selection and that trust every caller able to update a node's
+    ``driver_info`` must explicitly set
+    ``[ansible]allow_node_python_interpreter_override = True`` to restore the
+    previous behavior.
+security:
+  - |
+    The default of ``[ansible]allow_node_python_interpreter_override`` was
+    changed to ``False`` so that, out of the box, a caller able to update a
+    node's ``driver_info`` (for example a project owner under the default
+    policy) can no longer influence which python interpreter the conductor
+    executes for the configdrive cleanup task delegated to the conductor and
+    run under the ``ironic-conductor`` service account.
