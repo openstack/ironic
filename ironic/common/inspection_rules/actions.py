@@ -326,12 +326,14 @@ class UnsetPluginDataAction(ActionBase):
 
         target_key = keys[-1]
         if isinstance(current, dict) and target_key in current:
-            if len(current) == 1:
+            # Pruning removes keys[-2], the dict holding the target,
+            # so it needs a nested path. A top-level key has no such
+            # parent and falls through to the plain delete below.
+            if len(current) == 1 and len(keys) > 1:
                 parent = d
                 for key in keys[:-2]:
                     parent = parent[key]
-                if len(keys) > 1:
-                    del parent[keys[-2]]
+                del parent[keys[-2]]
             else:
                 del current[target_key]
             return True

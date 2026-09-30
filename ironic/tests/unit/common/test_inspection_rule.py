@@ -14,6 +14,7 @@ from http import client as http_client
 from unittest import mock
 import yaml
 
+import ddt
 from oslo_utils import uuidutils
 
 from ironic.common import exception
@@ -342,9 +343,36 @@ class TestCheckRule(TestInspectionRules):
             mask_enabled=False)
 
 
+@ddt.ddt
 class TestOperators(TestInspectionRules):
     def setUp(self):
         super(TestOperators, self).setUp()
+
+    # one @ddt.data element comprises:
+    # - data: plugin data before the unset
+    # - path: path to unset
+    # - exp_ret: expected bool return value
+    # - exp_data: plugin data after the unset
+    @ddt.data(
+        # Dict holding exactly one key: nothing to prune from a parent.
+        ({'foo': 'bar'}, 'foo', True, {}),
+        # Dict holding several keys still removes only the target.
+        ({'foo': 'bar', 'baz': 1}, 'foo', True, {'baz': 1}),
+        # A nested path still prunes the emptied parent.
+        ({'a': {'b': 1}}, 'a.b', True, {}),
+        # A missing key still reports failure.
+        ({'foo': 'bar'}, 'nope', False, {'foo': 'bar'}),
+        # Siblings are preserved rather than pruned.
+        ({'a': {'b': 1, 'z': 2}}, 'a.b', True, {'a': {'z': 2}}),
+        # Pruning an emptied parent stops after one level. This pins
+        # current behaviour rather than endorsing it.
+        ({'a': {'b': {'c': 1}}}, 'a.b.c', True, {'a': {}}),
+    )
+    @ddt.unpack
+    def test_unset_plugin_data(self, data, path, exp_ret, exp_data):
+        unset = actions.UnsetPluginDataAction
+        self.assertEqual(exp_ret, unset._unset_nested_dict(data, path))
+        self.assertEqual(exp_data, data)
 
     def test_plugin_data_paths_accept_slash_notation(self):
         """Plugin-data paths support slash notation, as attributes do."""

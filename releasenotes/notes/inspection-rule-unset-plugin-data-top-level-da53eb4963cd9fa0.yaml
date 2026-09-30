@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Fixes the ``unset-plugin-data`` action silently doing nothing when the
+    path referred to a top-level key and the plugin data held only that
+    one key. The action reported success while leaving the data unchanged.
