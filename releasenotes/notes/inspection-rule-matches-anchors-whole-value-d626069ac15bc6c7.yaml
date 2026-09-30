@@ -1,0 +1,29 @@
+---
+upgrade:
+  - |
+    The ``matches`` operator in inspection rules now compares the whole
+    value, as its documentation has always stated. Previously it matched
+    too much in three cases:
+
+    * a pattern with an ungrouped alternation: ``foo|bar`` matched
+      ``foobaz``;
+    * a value ending in a newline: ``foo`` matched ``foo`` followed by a
+      newline;
+    * a pattern ending in an escaped dollar sign: ``price\$`` matched
+      ``price$X``.
+
+    Every other result is unchanged, and no value that did not match
+    before will match now. A rule that relied on the wider matching in one
+    of these cases will stop matching. Review any such rule before
+    upgrading.
+fixes:
+  - |
+    Fixes the ``matches`` operator in inspection rules matching only part
+    of the value in some cases, so that a condition meant to match a fixed
+    set of values could also match unintended ones, and the rule's actions
+    were applied to nodes it was not meant for. See the upgrade notes for
+    the affected patterns.
+  - |
+    Fixes the ``matches`` operator in inspection rules raising
+    ``IndexError`` when the regular expression was an empty string, which
+    is a valid pattern and is not rejected by the API.
