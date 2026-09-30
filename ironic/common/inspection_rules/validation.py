@@ -69,7 +69,8 @@ def validate_rule(rule, built_in=False):
                 _('Unsupported condition operator: %s') % op)
         try:
             plugin().validate(condition.get('args', {}))
-        except ValueError as exc:
+        except (ValueError,
+                exception.InspectionRuleValidationFailure) as exc:
             errors.append(_('Invalid parameters for condition operator '
                             '%(op)s: %(error)s') % {'op': op,
                                                     'error': exc})
@@ -80,7 +81,8 @@ def validate_rule(rule, built_in=False):
             errors.append(_('Unsupported action operator: %s') % action['op'])
         try:
             plugin().validate(action.get('args', {}))
-        except ValueError as exc:
+        except (ValueError,
+                exception.InspectionRuleValidationFailure) as exc:
             errors.append(_('Invalid parameters for action operator %(op)s: '
                             '%(error)s') % {'op': action['op'], 'error': exc})
 
