@@ -363,6 +363,50 @@ class TestOperators(TestInspectionRules):
             actions.UnsetPluginDataAction._unset_nested_dict(data, 'foo/bar'))
         self.assertEqual({'foo': {'keep': 1}}, data)
 
+    def test_normalize_list_args_does_not_mutate_caller(self):
+        """Normalizing must not grow the rule's stored args list."""
+        plugin = actions.SetPluginDataAction()
+        required, optional = plugin.get_validation_signature()
+        args = ['some.path', 'somevalue']
+
+        for _unused in range(3):
+            normalized = plugin._normalize_list_args(
+                required_args=required, optional_args=optional, op_args=args)
+            self.assertEqual({'path': 'some.path', 'value': 'somevalue',
+                              'plugin_data': {}}, normalized)
+            self.assertEqual(['some.path', 'somevalue'], args)
+
+    def test_normalize_dict_args_does_not_mutate_caller(self):
+        """Normalizing must not write context fields into the rule's args."""
+        plugin = actions.SetPluginDataAction()
+        required, optional = plugin.get_validation_signature()
+        args = {'path': 'some.path', 'value': 'somevalue'}
+
+        normalized = plugin._normalize_list_args(
+            required_args=required, optional_args=optional, op_args=args)
+        self.assertEqual({'path': 'some.path', 'value': 'somevalue',
+                          'plugin_data': {}}, normalized)
+        self.assertEqual({'path': 'some.path', 'value': 'somevalue'}, args)
+
+        # _process_args fills this field with the node's plugin data; that
+        # must not reach the rule's stored args.
+        normalized['plugin_data'] = {'bmc_password': 'secret'}
+        self.assertNotIn('plugin_data', args)
+
+    def test_normalize_list_args_missing_args_message(self):
+        """Too few positional args must give a readable message."""
+        plugin = actions.SetAttributeAction()
+        required, optional = plugin.get_validation_signature()
+
+        exc = self.assertRaises(
+            exception.InspectionRuleValidationFailure,
+            plugin._normalize_list_args,
+            required_args=required, optional_args=optional,
+            op_args=['/driver_info/x'])
+        # The message must be interpolated, not a stringified tuple.
+        self.assertEqual('Not enough arguments provided. Missing: value',
+                         str(exc))
+
     def test_operator_exceptions(self):
         """Test that operators raise proper exceptions for invalid inputs."""
         with task_manager.acquire(self.context, self.node.uuid) as task:
