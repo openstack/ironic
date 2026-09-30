@@ -1,0 +1,16 @@
+---
+upgrade:
+  - |
+    The ``multiple: first`` setting on an inspection rule condition now
+    returns the result of the first loop iteration, as documented. It
+    previously returned ``True`` as soon as any iteration matched, which
+    made it behave identically to ``multiple: any``. A rule using
+    ``multiple: first`` whose first loop item does not match will no longer
+    fire. Review any such rule before upgrading, or switch it to
+    ``multiple: any`` to keep the previous behaviour.
+fixes:
+  - |
+    Fixes ``multiple: first`` on an inspection rule condition behaving
+    identically to ``multiple: any``. It returned ``True`` on the first
+    matching iteration rather than reporting the first iteration's own
+    result, so a rule could fire when its first loop item did not match.

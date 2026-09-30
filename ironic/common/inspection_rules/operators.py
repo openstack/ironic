@@ -83,8 +83,11 @@ class OperatorBase(base.Base, metaclass=abc.ABCMeta):
                                                   loop_context)
                     results.append(result)
 
-                    if multiple == 'first' and result:
-                        return True
+                    if multiple == 'first':
+                        # 'first' is the first iteration's own result, so
+                        # report it whatever it is; returning only on a
+                        # true result would make this identical to 'any'.
+                        return result
                     elif multiple == 'last':
                         results = [result]
 
