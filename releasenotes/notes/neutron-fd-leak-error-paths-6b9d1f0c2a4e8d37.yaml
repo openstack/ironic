@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    Fixed neutron connections leaking on error paths. The functions used to
+    create and remove neutron ports (``add_ports_to_network`` and
+    ``remove_neutron_ports``) and the DHCP option update path now close their
+    neutron client in a ``finally`` block, so an unexpected error no longer
+    leaves the underlying connection open. The DHCP option update path also no
+    longer masks a client creation failure with an ``UnboundLocalError``.
