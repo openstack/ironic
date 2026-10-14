@@ -994,6 +994,80 @@ class TestListNodes(test_api_base.BaseApiTest):
         self.assertEqual('******', dii['agent_secret_token'])
         self.assertEqual('******', dii['agent_secret_token_pregenerated'])
 
+    def _create_node_with_secret_steps(self):
+        step = {'interface': 'management', 'step': 'set_credentials',
+                'args': {'password': 'secret', 'name': 'admin'}}
+        return obj_utils.create_test_node(
+            self.context, clean_step=step, deploy_step=step,
+            service_step=step,
+            driver_internal_info={
+                'clean_steps': [step],
+                'deploy_steps': [step],
+                'service_steps': [step],
+                'agent_cached_clean_steps': {'management': [step]},
+                'agent_cached_deploy_steps': {'management': [step]},
+                'agent_cached_service_steps': {'management': [step]}})
+
+    def _assert_step_args(self, node, expected):
+        dii = node['driver_internal_info']
+        for kind in ('clean', 'deploy', 'service'):
+            self.assertEqual(expected, node['%s_step' % kind]['args'])
+            self.assertEqual(expected, dii['%s_steps' % kind][0]['args'])
+            self.assertEqual(
+                expected,
+                dii['agent_cached_%s_steps' % kind]['management'][0]['args'])
+
+    def test_get_one_masks_step_secrets(self):
+        node = self._create_node_with_secret_steps()
+        response = self.get_json(
+            '/nodes/%s' % node.uuid,
+            headers={api_base.Version.string: str(api_v1.max_version())})
+        self._assert_step_args(
+            response, {'password': '******', 'name': 'admin'})
+
+    def test_detail_masks_step_secrets(self):
+        self._create_node_with_secret_steps()
+        response = self.get_json(
+            '/nodes/detail',
+            headers={api_base.Version.string: str(api_v1.max_version())})
+        self._assert_step_args(
+            response['nodes'][0],
+            {'password': '******', 'name': 'admin'})
+
+    @mock.patch.object(policy, 'check', autospec=True)
+    def test_get_one_shows_step_secrets_with_show_password(self, mock_check):
+        mock_check.side_effect = lambda rule, *a, **kw: rule == 'show_password'
+        node = self._create_node_with_secret_steps()
+        response = self.get_json(
+            '/nodes/%s' % node.uuid,
+            headers={api_base.Version.string: str(api_v1.max_version())})
+        self._assert_step_args(
+            response, {'password': 'secret', 'name': 'admin'})
+
+    def test__sanitize_node_steps_does_not_modify_original(self):
+        step = {'interface': 'management', 'step': 'set_credentials',
+                'args': {'password': 'secret'}}
+        clean_steps = [step]
+        cached = {'management': [step]}
+        dii = {'clean_steps': clean_steps,
+               'agent_cached_clean_steps': cached}
+        node = {'clean_step': step, 'driver_internal_info': dii}
+        api_node._sanitize_node_steps(node)
+        self.assertEqual('******', node['clean_step']['args']['password'])
+        self.assertEqual('******', dii['clean_steps'][0]['args']['password'])
+        self.assertEqual(
+            '******',
+            dii['agent_cached_clean_steps']['management'][0]['args'][
+                'password'])
+        # The step lists and dicts shared with the node object are
+        # replaced with copies rather than masked in place.
+        self.assertIsNot(clean_steps, dii['clean_steps'])
+        self.assertIsNot(cached, dii['agent_cached_clean_steps'])
+        self.assertEqual('secret', step['args']['password'])
+        self.assertEqual('secret', clean_steps[0]['args']['password'])
+        self.assertEqual('secret',
+                         cached['management'][0]['args']['password'])
+
     def test_get_disable_power_off_fields(self):
         node = obj_utils.create_test_node(self.context,
                                           disable_power_off=True)

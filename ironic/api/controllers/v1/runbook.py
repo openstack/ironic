@@ -13,7 +13,6 @@
 from http import client as http_client
 
 from oslo_log import log
-from oslo_utils import strutils
 from oslo_utils import uuidutils
 import pecan
 from pecan import rest
@@ -106,12 +105,7 @@ def runbook_sanitize(runbook, fields):
     api_utils.sanitize_dict(runbook, fields)
     if runbook.get('steps'):
         for step in runbook['steps']:
-            step_sanitize(step)
-
-
-def step_sanitize(step):
-    if step.get('args'):
-        step['args'] = strutils.mask_dict_password(step['args'], "******")
+            api_utils.step_sanitize(step)
 
 
 def list_convert_with_links(rpc_runbooks, limit, fields=None, **kwargs):

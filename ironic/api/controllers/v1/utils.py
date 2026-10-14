@@ -28,6 +28,7 @@ import os_traits
 from oslo_config import cfg
 from oslo_log import log
 from oslo_policy import policy as oslo_policy
+from oslo_utils import strutils
 from oslo_utils import uuidutils
 from pecan import rest
 
@@ -436,6 +437,15 @@ def sanitize_dict(to_sanitize, fields):
     for key in set(to_sanitize):
         if key not in fields and key != 'links':
             to_sanitize.pop(key, None)
+
+
+def step_sanitize(step):
+    """Mask secret values in the arguments of a step.
+
+    :param step: step dict, which is modified in place
+    """
+    if step.get('args'):
+        step['args'] = strutils.mask_dict_password(step['args'], "******")
 
 
 # TODO(stephenfin): We can repurpose this check to only set a default for limit
