@@ -474,6 +474,19 @@ class TestApiUtils(base.TestCase):
         }, node_dict)
 
 
+class TestStepSanitize(base.TestCase):
+
+    def test_step_sanitize(self):
+        step = {'step': 'foo', 'args': {'password': 'secret', 'name': 'x'}}
+        utils.step_sanitize(step)
+        self.assertEqual({'password': '******', 'name': 'x'}, step['args'])
+
+    def test_step_sanitize_no_args(self):
+        step = {'step': 'foo'}
+        utils.step_sanitize(step)
+        self.assertEqual({'step': 'foo'}, step)
+
+
 @mock.patch.object(api, 'request', spec_set=['version'])
 class TestCheckAllowFields(base.TestCase):
 
