@@ -217,10 +217,14 @@ fi
 PUBLIC_SUBNET_ID=""
 PUBLIC_SUBNET_IP="172.24.5.250"
 
-# Oslo Policy enforcement for Scope and new policy enforcement.
-IRONIC_ENFORCE_SCOPE=$(trueorfalse True IRONIC_ENFORCE_SCOPE)
+# new policy enforcement.
+IRONIC_ENFORCE_NEW_DEFAULTS=$(trueorfalse True IRONIC_ENFORCE_NEW_DEFAULTS)
+# Support the deprecated IRONIC_ENFORCE_SCOPE variable as a fallback.
+if [[ -n "${IRONIC_ENFORCE_SCOPE}" ]]; then
+    IRONIC_ENFORCE_NEW_DEFAULTS=$(trueorfalse True IRONIC_ENFORCE_SCOPE)
+fi
 
-if [[ "$IRONIC_ENFORCE_SCOPE" == "True" ]]; then
+if [[ "$IRONIC_ENFORCE_NEW_DEFAULTS" == "True" ]]; then
     IRONIC_OS_CLOUD=devstack-system-admin
 else
     IRONIC_OS_CLOUD=devstack-admin
@@ -1708,8 +1712,7 @@ function configure_ironic {
         iniset $IRONIC_CONF_FILE agent image_download_source $IRONIC_AGENT_IMAGE_DOWNLOAD_SOURCE
     fi
 
-    if [[ "$IRONIC_ENFORCE_SCOPE" == "False" ]]; then
-        iniset $IRONIC_CONF_FILE oslo_policy enforce_scope false
+    if [[ "$IRONIC_ENFORCE_NEW_DEFAULTS" == "False" ]]; then
         iniset $IRONIC_CONF_FILE oslo_policy enforce_new_defaults false
     else
         # NOTE(TheJulia): In devstack, services by default get service role
@@ -4304,7 +4307,7 @@ function ironic_configure_tempest {
         iniset $TEMPEST_CONFIG baremetal_feature_enabled adoption True
     fi
 
-    if [[ "$IRONIC_ENFORCE_SCOPE" == "True" ]]; then
+    if [[ "$IRONIC_ENFORCE_NEW_DEFAULTS" == "True" ]]; then
         iniset $TEMPEST_CONFIG enforce_scope ironic True
     fi
 }
