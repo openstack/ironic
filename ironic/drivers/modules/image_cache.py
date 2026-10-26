@@ -48,6 +48,17 @@ _cache_cleanup_list: list[tuple[int, type["ImageCache"]]] = []
 _concurrency_semaphore = threading.Semaphore(CONF.image_download_concurrency)
 
 
+def _cache_lock(name):
+    """Return a lock protecting the master image cache.
+
+    If [oslo_concurrency]lock_path is set, use an external lock, so that the
+    cache can be safely shared by several conductors on the same host, as
+    long as they also share the lock path.
+    """
+    return lockutils.lock(name, lock_file_prefix='ironic-image-cache-',
+                          external=bool(lockutils.get_lock_path(CONF)))
+
+
 class ImageCache(object):
     """Class handling access to cache for master images."""
 
@@ -143,7 +154,7 @@ class ImageCache(object):
             img_download_lock_name = 'download-image:%s' % master_file_name
 
         # TODO(dtantsur): lock expiration time
-        with lockutils.lock(img_download_lock_name):
+        with _cache_lock(img_download_lock_name):
             img_service = image_service.get_image_service(href, context=ctx)
             if img_service.is_auth_set_needed:
                 # We need to possibly authenticate based on what a user
@@ -166,7 +177,7 @@ class ImageCache(object):
 
             if cache_up_to_date:
                 # NOTE(dtantsur): ensure we're not in the middle of clean up
-                with lockutils.lock('master_image'):
+                with _cache_lock('master_image'):
                     try:
                         os.link(master_path, dest_path)
                     except OSError as exc:
@@ -262,7 +273,6 @@ class ImageCache(object):
             # matter the error path
             utils.rmtree_without_raise(tmp_dir)
 
-    @lockutils.synchronized('master_image')
     def clean_up(self, amount=None):
         """Clean up directory with images, keeping cache of the latest images.
 
@@ -277,6 +287,10 @@ class ImageCache(object):
         if self.master_dir is None:
             return
 
+        with _cache_lock('master_image'):
+            self._clean_up(amount)
+
+    def _clean_up(self, amount=None):
         LOG.debug("Starting clean up for master image cache %(dir)s",
                   {'dir': self.master_dir})
 
