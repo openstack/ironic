@@ -682,6 +682,37 @@ class TestImageCacheCleanUp(base.TestCase):
         self.assertEqual(item_possibilities[0], third_item_actual)
 
 
+class TestCacheLock(base.TestCase):
+
+    @mock.patch.object(image_cache.lockutils, 'lock', autospec=True)
+    def test_cache_lock_internal(self, mock_lock):
+        self.config(lock_path=None, group='oslo_concurrency')
+        image_cache._cache_lock('master_image')
+        mock_lock.assert_called_once_with(
+            'master_image', lock_file_prefix='ironic-image-cache-',
+            external=False)
+
+    @mock.patch.object(image_cache.lockutils, 'lock', autospec=True)
+    def test_cache_lock_external(self, mock_lock):
+        self.config(lock_path='/var/lib/ironic/locks',
+                    group='oslo_concurrency')
+        image_cache._cache_lock('master_image')
+        mock_lock.assert_called_once_with(
+            'master_image', lock_file_prefix='ironic-image-cache-',
+            external=True)
+
+    def test_clean_up_uses_external_lock(self):
+        self.config_temp_dir('lock_path', group='oslo_concurrency')
+        master_dir = tempfile.mkdtemp()
+        self.addCleanup(lambda: utils.rmtree_without_raise(master_dir))
+        cache = image_cache.ImageCache(master_dir, cache_size=10,
+                                       cache_ttl=600)
+        cache.clean_up()
+        self.assertTrue(os.path.exists(os.path.join(
+            cfg.CONF.oslo_concurrency.lock_path,
+            'ironic-image-cache-master_image')))
+
+
 @mock.patch.object(image_cache, '_cache_cleanup_list', autospec=True)
 @mock.patch.object(os, 'statvfs', autospec=True)
 @mock.patch.object(image_service, 'get_image_service', autospec=True)
