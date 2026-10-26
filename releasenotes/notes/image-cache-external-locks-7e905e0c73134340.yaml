@@ -1,0 +1,17 @@
+---
+fixes:
+  - |
+    When ``[oslo_concurrency]lock_path`` is set, the master image cache now
+    uses external locks, so that several conductors on the same host can
+    safely share a cache directory, as long as they also share the lock
+    path. Previously, concurrent downloads or cache clean ups by different
+    conductors could cause deployments to fail.
+upgrade:
+  - |
+    If ``[oslo_concurrency]lock_path`` is set, either directly or via the
+    ``OSLO_LOCK_PATH`` environment variable, the master image cache now uses
+    file-based locks in that directory instead of in-process locks. This
+    applies to existing deployments without any further configuration. The
+    directory must exist and be writable by the conductor, otherwise image
+    downloads will fail. Conductors that share a master image cache directory
+    must also share the lock path for the locks to be effective.
