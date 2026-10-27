@@ -34,7 +34,10 @@ GET_POWER_STATE_MAP = {
     sushy.SYSTEM_POWER_STATE_ON: states.POWER_ON,
     sushy.SYSTEM_POWER_STATE_POWERING_ON: states.POWER_ON,
     sushy.SYSTEM_POWER_STATE_OFF: states.POWER_OFF,
-    sushy.SYSTEM_POWER_STATE_POWERING_OFF: states.POWER_OFF
+    # NOTE(poojaawasthi): In Redfish, PoweringOff means the system is still
+    # powered on while shutting down. Map it to POWER_ON so power-off and
+    # reboot operations wait until the BMC reports Off.
+    sushy.SYSTEM_POWER_STATE_POWERING_OFF: states.POWER_ON
 }
 
 SET_POWER_STATE_MAP = {
