@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    Fixes premature completion of Redfish power-off and reboot operations when
+    a BMC reports the transitional ``PoweringOff`` state.
+    ``sushy.SYSTEM_POWER_STATE_POWERING_OFF`` is now mapped to
+    ``states.POWER_ON`` instead of ``states.POWER_OFF`` so Ironic waits until
+    the system actually reaches ``Off`` before treating power-off as complete
+    or issuing a subsequent power-on reset.

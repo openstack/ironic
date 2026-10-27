@@ -67,7 +67,7 @@ class RedfishPowerTestCase(db_base.DbTestCase):
                 (sushy.SYSTEM_POWER_STATE_ON, states.POWER_ON),
                 (sushy.SYSTEM_POWER_STATE_POWERING_ON, states.POWER_ON),
                 (sushy.SYSTEM_POWER_STATE_OFF, states.POWER_OFF),
-                (sushy.SYSTEM_POWER_STATE_POWERING_OFF, states.POWER_OFF)
+                (sushy.SYSTEM_POWER_STATE_POWERING_OFF, states.POWER_ON)
             ]
             for current, expected in expected_values:
                 mock_get_system.return_value = mock.Mock(power_state=current)
@@ -629,3 +629,56 @@ class RedfishPowerTestCase(db_base.DbTestCase):
                 task.driver.power.get_supported_power_states(task))
             self.assertEqual(list(redfish_power.SET_POWER_STATE_MAP),
                              supported_power_states)
+
+    @mock.patch.object(lc.BackOffLoopingCall, '_sleep', autospec=True)
+    @mock.patch.object(redfish_utils, 'get_system', autospec=True)
+    def test_set_power_state_waits_while_powering_off(self, mock_get_system,
+                                                      mock_lc_sleep):
+        with task_manager.acquire(self.context, self.node.uuid,
+                                  shared=False) as task:
+            for target, expected in [
+                (states.POWER_OFF, sushy.RESET_FORCE_OFF),
+                (states.SOFT_POWER_OFF, sushy.RESET_GRACEFUL_SHUTDOWN),
+            ]:
+                system_result = [
+                    mock.Mock(power_state=sushy.SYSTEM_POWER_STATE_ON),
+                    mock.Mock(
+                        power_state=sushy.SYSTEM_POWER_STATE_POWERING_OFF),
+                    mock.Mock(
+                        power_state=sushy.SYSTEM_POWER_STATE_POWERING_OFF),
+                    mock.Mock(power_state=sushy.SYSTEM_POWER_STATE_OFF),
+                ]
+                mock_get_system.side_effect = system_result
+
+                task.driver.power.set_power_state(task, target)
+
+                system_result[0].reset_system.assert_called_once_with(expected)
+                self.assertEqual(4, mock_get_system.call_count)
+                mock_get_system.reset_mock()
+
+    @mock.patch.object(lc.BackOffLoopingCall, '_sleep', autospec=True)
+    @mock.patch.object(redfish_mgmt.RedfishManagement, 'restore_boot_device',
+                       autospec=True)
+    @mock.patch.object(redfish_utils, 'get_system', autospec=True)
+    def test_reboot_waits_while_powering_off(self, mock_get_system,
+                                             mock_restore_bootdev,
+                                             mock_lc_sleep):
+        with task_manager.acquire(self.context, self.node.uuid,
+                                  shared=False) as task:
+            system_result = [
+                mock.Mock(power_state=sushy.SYSTEM_POWER_STATE_ON),
+                mock.Mock(power_state=sushy.SYSTEM_POWER_STATE_POWERING_OFF),
+                mock.Mock(power_state=sushy.SYSTEM_POWER_STATE_OFF),
+                mock.Mock(power_state=sushy.SYSTEM_POWER_STATE_ON),
+            ]
+            mock_get_system.side_effect = system_result
+
+            task.driver.power.reboot(task)
+
+            system_result[0].reset_system.assert_has_calls([
+                mock.call(sushy.RESET_FORCE_OFF),
+                mock.call(sushy.RESET_ON),
+            ])
+            self.assertEqual(4, mock_get_system.call_count)
+            mock_restore_bootdev.assert_called_once_with(
+                task.driver.management, task, system_result[0])
