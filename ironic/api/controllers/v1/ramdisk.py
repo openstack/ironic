@@ -95,7 +95,15 @@ def config(token, node=None):
 
 
 def convert_with_links(node):
-    token = node.driver_internal_info.get('agent_secret_token')
+    # Do not return the agent token to clients using API versions
+    # without agent token support: such agents cannot use the token
+    # anyway, and the stored value may be a live secret, e.g. one
+    # pre-generated for virtual media. See bug #2172389.
+    # Besides, those agents are well out of support anyhow.
+    if api_utils.allow_agent_token():
+        token = node.driver_internal_info.get('agent_secret_token')
+    else:
+        token = None
     # Keep raw node for management_interface check before conversion
     raw_node = node
     node = node_ctl.node_convert_with_links(node, _LOOKUP_RETURN_FIELDS)

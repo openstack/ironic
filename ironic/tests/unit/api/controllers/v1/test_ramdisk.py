@@ -205,6 +205,19 @@ class TestLookup(test_api_base.BaseApiTest):
                          set(data['node']))
         self._check_config(data)
 
+    def test_no_agent_token_on_old_api_version(self):
+        driver_internal = self.node.driver_internal_info
+        driver_internal['agent_secret_token'] = 'secret-token-value'
+        self.node.driver_internal_info = driver_internal
+        self.node.save()
+
+        data = self.get_json(
+            '/lookup?node_uuid=%s' % self.node.uuid,
+            headers={api_base.Version.string: '1.61'})
+        self.assertEqual(self.node.uuid, data['node']['uuid'])
+        self.assertIsNone(data['config']['agent_token'])
+        self.assertFalse(self.mock_get_node_with_token.called)
+
     def test_restrict_lookup(self):
         response = self.get_json(
             '/lookup?addresses=%s&node_uuid=%s' %
