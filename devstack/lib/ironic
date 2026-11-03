@@ -3934,6 +3934,7 @@ function upload_partitioned_image_if_needed {
 
     local image_file kernel_file initrd_file
     local image_url kernel_url initrd_url file url
+    local checksum_file expected_checksum actual_checksum
     image_url=$IRONIC_PARTITIONED_IMAGE_URL
     kernel_url=$IRONIC_PARTITIONED_IMAGE_KERNEL_URL
     initrd_url=$IRONIC_PARTITIONED_IMAGE_INITRD_URL
@@ -3943,12 +3944,23 @@ function upload_partitioned_image_if_needed {
 
     for url in "$image_url" "$kernel_url" "$initrd_url"; do
         file="$FILES/$(basename "$url")"
+        checksum_file="${file}.sha256"
         download_with_retry "$url" "$file" || \
             die $LINENO "Failed to download partition image artifact $url"
-        download_with_retry "${url}.sha256" "${file}.sha256" || \
+        download_with_retry "${url}.sha256" "$checksum_file" || \
             die $LINENO "Failed to download checksum for partition image artifact $url"
-        (cd "$FILES" && sha256sum --check "$(basename "$file").sha256") || \
+
+        # Published checksum files may name the artifact using the builder's
+        # absolute workspace path. Compare the digest only so the check is
+        # independent of the path used by the publisher.
+        if ! read -r expected_checksum _ < "$checksum_file"; then
+            die $LINENO "Checksum file is empty for partition image artifact $url"
+        fi
+        actual_checksum=$(sha256sum "$file")
+        actual_checksum=${actual_checksum%% *}
+        if [[ -z "$expected_checksum" || "$expected_checksum" != "$actual_checksum" ]]; then
             die $LINENO "Checksum validation failed for partition image artifact $url"
+        fi
     done
 
     echo_summary "Uploading partition image fixture to Glance"
