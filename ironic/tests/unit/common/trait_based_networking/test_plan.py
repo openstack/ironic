@@ -32,6 +32,24 @@ def annotate(name, *args):
 
 @ddt
 class TraitBasedNetworkingPlanningTestCase(base.TestCase):
+    def test_has_matching_actions(self):
+        trait_action = tbn_base.TraitAction(
+            'CUSTOM_TRAIT',
+            tbn_base.Actions.ATTACH_PORT,
+            tbn_base.FilterExpression.parse("port.vendor == 'clover'"))
+        attach_action = tbn_base.AttachPort(
+            trait_action, 'node_uuid', 'port_uuid', 'vif_id')
+        group_action = tbn_base.GroupAndAttachPorts(
+            trait_action, 'node_uuid', ['port_uuid', 'other_port_uuid'],
+            'vif_id')
+        no_match = tbn_base.NoMatch(trait_action, 'node_uuid', 'No match')
+
+        self.assertTrue(tbn_plan.has_matching_actions([attach_action]))
+        self.assertTrue(tbn_plan.has_matching_actions(
+            [attach_action, attach_action]))
+        self.assertTrue(tbn_plan.has_matching_actions([group_action]))
+        self.assertFalse(tbn_plan.has_matching_actions([no_match]))
+
     @data(
         annotate(
             "Match a port",
