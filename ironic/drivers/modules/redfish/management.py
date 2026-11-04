@@ -124,7 +124,7 @@ HEALTH_MAP = {
 }
 
 
-_FIRMWARE_UPDATE_ARGS = {
+_FIRMWARE_UPDATE_ARGS: dict[str, base.ArgInfo] = {
     'firmware_images': {
         'description': (
             'A list of firmware images to apply.'),

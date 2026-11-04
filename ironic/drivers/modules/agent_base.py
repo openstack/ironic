@@ -16,7 +16,12 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+from __future__ import annotations
+
 import collections
+from collections.abc import Callable
+from typing import Any
+from typing import NoReturn
 
 from oslo_log import log
 
@@ -64,7 +69,12 @@ METRICS = metrics_utils.get_metrics_logger(__name__)
 # successfully completing the clean step 'create_configuration' of
 # raid interface. '<post-delete function>' is to be called after
 # completing 'delete_configuration' of raid interface.
-_POST_STEP_HOOKS = {'clean': {}, 'deploy': {}}
+# Command results contain heterogeneous, agent-defined JSON payloads.
+PostStepHook = Callable[[task_manager.TaskManager, dict[str, Any]], None]
+
+_POST_STEP_HOOKS: dict[str, dict[str, dict[str, PostStepHook]]] = {
+    'clean': {}, 'deploy': {}}
+
 
 VENDOR_PROPERTIES = {
     'deploy_forces_oob_reboot': _(
@@ -103,7 +113,9 @@ _VALID_STEP_TYPES = ('clean', 'deploy', 'service')
 
 
 @METRICS.timer('AgentBase.post_clean_step_hook')
-def post_clean_step_hook(interface, step):
+def post_clean_step_hook(
+    interface: str, step: str,
+) -> Callable[[PostStepHook], PostStepHook]:
     """Decorator method for adding a post clean step hook.
 
     This is a mechanism for adding a post clean step hook for a particular
@@ -123,7 +135,7 @@ def post_clean_step_hook(interface, step):
     :returns: A method which registers the given method as a post clean
         step hook.
     """
-    def decorator(func):
+    def decorator(func: PostStepHook) -> PostStepHook:
         _POST_STEP_HOOKS['clean'].setdefault(interface, {})[step] = func
         return func
 
@@ -131,7 +143,9 @@ def post_clean_step_hook(interface, step):
 
 
 @METRICS.timer('AgentBase.post_deploy_step_hook')
-def post_deploy_step_hook(interface, step):
+def post_deploy_step_hook(
+    interface: str, step: str,
+) -> Callable[[PostStepHook], PostStepHook]:
     """Decorator method for adding a post deploy step hook.
 
     This is a mechanism for adding a post deploy step hook for a particular
@@ -152,14 +166,16 @@ def post_deploy_step_hook(interface, step):
     :returns: A method which registers the given method as a post deploy
         step hook.
     """
-    def decorator(func):
+    def decorator(func: PostStepHook) -> PostStepHook:
         _POST_STEP_HOOKS['deploy'].setdefault(interface, {})[step] = func
         return func
 
     return decorator
 
 
-def _get_post_step_hook(node, step_type):
+def _get_post_step_hook(
+    node: objects.Node, step_type: str,
+) -> PostStepHook | None:
     """Get post clean/deploy step hook for the currently executing step.
 
     :param node: a node object
@@ -174,7 +190,7 @@ def _get_post_step_hook(node, step_type):
     try:
         return _POST_STEP_HOOKS[step_type][interface][step]
     except KeyError:
-        pass
+        return None
 
 
 def _post_step_reboot(task, step_type):
@@ -308,7 +324,12 @@ def log_and_raise_deployment_error(task, msg, collect_logs=True, exc=None):
     raise exception.InstanceDeployFailure(msg)
 
 
-def get_steps(task, step_type, interface=None, override_priorities=None):
+def get_steps(
+    task: task_manager.TaskManager,
+    step_type: str,
+    interface: str | None = None,
+    override_priorities: dict[str, int] | None = None,
+) -> list[base.BaseStep]:
     """Get the list of cached clean or deploy steps from the agent.
 
     The steps cache is updated at the beginning of cleaning or deploy.
@@ -349,14 +370,16 @@ def get_steps(task, step_type, interface=None, override_priorities=None):
     return steps
 
 
-def find_step(task, step_type, interface, name):
+def find_step(
+    task: task_manager.TaskManager, step_type: str, interface: str, name: str,
+) -> base.BaseStep | None:
     """Find the given in-band step."""
     steps = get_steps(task, step_type, interface)
     return conductor_steps.find_step(
         steps, {'interface': interface, 'step': name})
 
 
-def _validate_step_type(step_type):
+def _validate_step_type(step_type: str) -> None:
     if step_type not in _VALID_STEP_TYPES:
         err_msg = _('Invalid step type "%(step_type)s". Valid step types: '
                     '%(valid_step_types)s') % {
@@ -366,7 +389,7 @@ def _validate_step_type(step_type):
         raise exception.InvalidParameterValue(err_msg)
 
 
-def _raise(step_type, msg):
+def _raise(step_type: str, msg: str) -> NoReturn:
     _validate_step_type(step_type)
     step_to_exc = {
         'clean': exception.NodeCleaningFailure,
@@ -376,7 +399,12 @@ def _raise(step_type, msg):
     raise step_to_exc[step_type](msg)
 
 
-def execute_step(task, step, step_type, client=None):
+def execute_step(
+    task: task_manager.TaskManager,
+    step: base.BaseStep,
+    step_type: str,
+    client: agent_client.AgentClient | None = None,
+) -> str:
     """Execute a clean or deploy step asynchronously on the agent.
 
     :param task: a TaskManager object containing the node
@@ -408,7 +436,9 @@ def execute_step(task, step, step_type, client=None):
     return step_to_state[step_type]
 
 
-def execute_clean_step(task, step):
+def execute_clean_step(
+    task: task_manager.TaskManager, step: base.CleanStep,
+) -> str:
     # NOTE(dtantsur): left for compatibility with agent-based hardware types.
     return execute_step(task, step, 'clean')
 
