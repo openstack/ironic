@@ -231,30 +231,15 @@ quiet-level = 4
 ignore-words-list = "selectin,exept,taks,ser,wit,cna,myraid,dum,assertin,checkin,authenticatin,burnin"
 skip = "AUTHORS,ChangeLog,*.pyc,*.inv,*.svg,*.png,*.sample,./doc/build/*,./api-ref/build/*,./releasenotes/build/*,./api-ref/build/*,./build/*"
 
-# NOTE(cardoe): mypy is being introduced incrementally. Every relaxation in
-# this section and in the override blocks below is TEMPORARY scaffolding so
-# that "mypy ironic" passes on the tree as it exists today. The goal is to
-# walk these back over time: remove entries from the override lists as
-# modules are cleaned up, and eventually tighten the global settings
-# (e.g. disallow_untyped_defs) module by module. Do NOT add new modules to
-# the ignore lists; fix new code instead.
 [tool.mypy]
 # Check against the oldest Python we support (requires-python above), so
 # annotations stay valid across every supported interpreter.
 python_version = "3.11"
-# TEMPORARY: don't require annotations for module- and class-level
-# variables that mypy cannot fully infer (e.g. "FOO = None" at class
-# scope). Removing this today produces errors across the tree; walk it
-# back once the common patterns are annotated.
-allow_untyped_globals = true
 # A number of our dependencies ship neither inline types nor stubs. This is
 # outside of our control. This is preferred over ignore_missing_imports since
 # it ensures the dependency is still installed and we therefore benefit from
 # types once they are added.
 disable_error_code = ["import-untyped"]
-# NOTE: strict_optional (None-safety) is deliberately left at its default
-# of *enabled*; it is the main property we want out of mypy.
-
 # Enables mypy to type check objects derived from oslo.versionedobjects
 # like ironic.objects.
 plugins = ["oslo_versionedobjects.mypy"]

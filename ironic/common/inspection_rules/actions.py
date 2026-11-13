@@ -71,7 +71,7 @@ def update_nested_dict(d, key_path, value):
 class ActionBase(base.Base, metaclass=abc.ABCMeta):
     """Abstract base class for rule action plugins."""
 
-    FORMATTED_ARGS = []
+    FORMATTED_ARGS: list[str] = []
     """List of params to be formatted with python format."""
 
     @abc.abstractmethod

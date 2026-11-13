@@ -40,7 +40,7 @@ METRICS = metrics_utils.get_metrics_logger(__name__)
 # NOTE(rloo). This is cached for the lifetime of the API service. If one or
 # more conductor services are restarted with new driver versions, the API
 # service should be restarted.
-_DRIVER_PROPERTIES = {}
+_DRIVER_PROPERTIES: dict[str, dict[str, str]] = {}
 
 # Vendor information for drivers:
 #   key = driver name;
@@ -50,7 +50,7 @@ _DRIVER_PROPERTIES = {}
 # NOTE(lucasagomes). This is cached for the lifetime of the API
 # service. If one or more conductor services are restarted with new driver
 # versions, the API service should be restarted.
-_VENDOR_METHODS = {}
+_VENDOR_METHODS: dict[str, dict[str, dict[str, object]]] = {}
 
 # RAID (logical disk) configuration information for drivers:
 #   key = driver name;
@@ -60,7 +60,7 @@ _VENDOR_METHODS = {}
 # NOTE(rloo). This is cached for the lifetime of the API service. If one or
 # more conductor services are restarted with new driver versions, the API
 # service should be restarted.
-_RAID_PROPERTIES = {}
+_RAID_PROPERTIES: dict[str, dict[str, str]] = {}
 
 
 def hide_fields_in_newer_versions(driver):

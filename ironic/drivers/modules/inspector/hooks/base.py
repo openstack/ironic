@@ -26,7 +26,7 @@ LOG = log.getLogger(__name__)
 class InspectionHook(metaclass=abc.ABCMeta):  # pragma: no cover
     """Abstract base class for inspection hooks."""
 
-    dependencies = []
+    dependencies: list[str] = []
     """An ordered list of hooks that must be enabled before this one.
 
     The items here should be entry point names, not classes.

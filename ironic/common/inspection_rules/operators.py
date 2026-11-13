@@ -11,8 +11,11 @@
 #    under the License.
 
 import abc
+from collections.abc import Callable
 import operator
 import re
+from typing import Any
+from typing import ClassVar
 
 import netaddr
 from oslo_log import log
@@ -131,7 +134,7 @@ class OperatorBase(base.Base, metaclass=abc.ABCMeta):
 class SimpleOperator(OperatorBase):
 
     FORMATTED_ARGS = ['values']
-    op = None
+    op: ClassVar[Callable[[Any, Any], bool] | None] = None
 
     def __call__(self, task, values, force_strings=False):
         if not isinstance(values, list):

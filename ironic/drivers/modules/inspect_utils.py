@@ -34,7 +34,7 @@ from ironic import objects
 from ironic.objects import node_inventory
 
 LOG = logging.getLogger(__name__)
-_HOOKS_MGR = {}
+_HOOKS_MGR: dict[str, stevedore.NamedExtensionManager] = {}
 _OBJECT_NAME_PREFIX = 'inspector_data'
 AUTO_DISCOVERED_FLAG = 'auto_discovered'
 CALLBACK_API_ENDPOINT = '/continue_inspection'

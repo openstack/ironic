@@ -12,15 +12,17 @@
 #    under the License.
 
 import inspect
+from typing import Any
+
+from oslo_log import log as logging
+from oslo_utils import importutils
 
 from ironic.drivers.modules.switch.base import BaseTranslator
 from ironic.drivers.modules.switch.base import SwitchDriverBase
 from ironic.drivers.modules.switch.base import SwitchDriverException
 from ironic.drivers.modules.switch.base import SwitchNotFound
-from oslo_log import log as logging
-from oslo_utils import importutils
-
 from ironic.networking.utils import parse_vlan_ranges
+
 
 devices = importutils.try_import('networking_generic_switch.devices')
 device_utils = importutils.try_import(
@@ -69,7 +71,8 @@ class GenericSwitchDriver(SwitchDriverBase):
     DRIVER_VERSION = '1.0'
     SUPPORTED = True
 
-    _devices = []
+    # TODO(stephenfin): needs hints in networking-generic-switch
+    _devices: dict[str, Any] = {}
 
     def __init__(self, *args, **kwargs):
         """Perform driver initialization.

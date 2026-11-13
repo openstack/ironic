@@ -13,6 +13,7 @@
 import copy
 from typing import Any
 
+from ironic.api.schemas import common
 from ironic.api.schemas.common import request_types
 from ironic.api.schemas.common import response_types
 
@@ -197,5 +198,5 @@ methods_response_body = {
     },
 }
 raid_response_body = properties_response_body
-passthru_request_body = {}
-passthru_response_body = {}
+passthru_request_body: common.Schema = {}
+passthru_response_body: common.Schema = {}

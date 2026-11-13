@@ -131,7 +131,7 @@ METRICS = metrics_utils.get_metrics_logger(__name__)
 # NOTE(lucasagomes). This is cached for the lifetime of the API
 # service. If one or more conductor services are restarted with new driver
 # versions, the API service should be restarted.
-_VENDOR_METHODS = {}
+_VENDOR_METHODS: dict[str, dict[str, dict[str, object]]] = {}
 
 _DEFAULT_RETURN_FIELDS = ['instance_uuid', 'maintenance', 'power_state',
                           'provision_state', 'uuid', 'name']

@@ -10,16 +10,36 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+from typing import Literal
+from typing import TypedDict
 
 from oslo_concurrency import lockutils
 from oslo_config import cfg
 
 from ironic.common import metrics
 
-
 CONF = cfg.CONF
 
-STATISTIC_DATA = {}
+
+class TimerStatistic(TypedDict):
+    count: int
+    sum: int
+    type: Literal['timer']
+
+
+class GaugeStatistic(TypedDict):
+    value: int
+    type: Literal['gauge']
+
+
+class CounterStatistic(TypedDict):
+    count: int
+    type: Literal['counter']
+
+
+STATISTIC_DATA: dict[
+    str, TimerStatistic | GaugeStatistic | CounterStatistic
+] = {}
 
 
 class DictCollectionMetricLogger(metrics.MetricLogger):

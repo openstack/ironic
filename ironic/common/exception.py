@@ -90,7 +90,7 @@ class IronicException(Exception):
 
     _msg_fmt = _("An unknown exception occurred.")
     code = 500
-    headers = {}
+    headers: dict[str, str] = {}
     safe = False
 
     def __init__(self, message=None, **kwargs):

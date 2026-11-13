@@ -43,7 +43,7 @@ from ironic.conf import CONF
 
 LOG = logging.getLogger(__name__)
 
-ALLOCATED_PORTS = set()  # in-memory set of already allocated ports
+ALLOCATED_PORTS: set[int] = set()  # in-memory set of already allocated ports
 SERIAL_LOCK = 'ironic-console-lock'
 
 

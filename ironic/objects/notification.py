@@ -9,6 +9,9 @@
 #    WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
 #    License for the specific language governing permissions and limitations
 #    under the License.
+
+from typing import Any
+
 from oslo_config import cfg
 from oslo_utils import strutils
 
@@ -132,7 +135,7 @@ class NotificationBase(base.IronicObject):
 class NotificationPayloadBase(base.IronicObject):
     """Base class for the payload of versioned notifications."""
 
-    SCHEMA = {}
+    SCHEMA: dict[str, Any] = {}
     # Version 1.0: Initial version
     VERSION = '1.0'
 

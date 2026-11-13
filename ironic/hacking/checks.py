@@ -19,7 +19,7 @@ from hacking import core
 # N323: Found use of _() without explicit import of _!
 
 
-UNDERSCORE_IMPORT_FILES = []
+UNDERSCORE_IMPORT_FILES: list[str] = []
 
 
 string_translation = re.compile(r"[^_]*_\(\s*('|\")")

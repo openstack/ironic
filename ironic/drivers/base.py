@@ -783,7 +783,7 @@ class DeployInterface(BaseInterface):
 class BootInterface(BaseInterface):
     """Interface for boot-related actions."""
     interface_type = 'boot'
-    capabilities = []
+    capabilities: list[str] = []
 
     @property
     def image_publisher_settings(self) -> ImagePublisherSettings | None:
@@ -1859,7 +1859,7 @@ class NetworkInterface(BaseInterface):
     # any capability for other code to key off of to understand
     # if the requested instance has attributes which may trigger
     # additional code paths.
-    capabilities = []
+    capabilities: list[str] = []
 
     def get_properties(self):
         """Return the properties of the interface.

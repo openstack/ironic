@@ -42,7 +42,7 @@ LOG = logging.getLogger(__name__)
 # This would contain a sorted list of instances of ImageCache to be
 # considered for cleanup. This list will be kept sorted in non-increasing
 # order of priority.
-_cache_cleanup_list = []
+_cache_cleanup_list: list[tuple[int, type["ImageCache"]]] = []
 
 
 _concurrency_semaphore = threading.Semaphore(CONF.image_download_concurrency)

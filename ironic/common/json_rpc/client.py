@@ -17,6 +17,7 @@ This client is compatible with any JSON RPC 2.0 implementation, including ours.
 
 import logging
 
+from keystoneauth1 import adapter as ksa_adapter
 from oslo_config import cfg
 from oslo_utils import importutils
 from oslo_utils import netutils
@@ -32,10 +33,10 @@ from ironic.conf import json_rpc
 CONF = cfg.CONF
 LOG = logging.getLogger(__name__)
 # Session cache per configuration group
-_SESSIONS = {}
+_SESSIONS: dict[str, ksa_adapter.Adapter] = {}
 
 
-def _get_session(group: str = 'json_rpc'):
+def _get_session(group: str = 'json_rpc') -> ksa_adapter.Adapter:
     """Get or create a session/adapter for a configuration group.
 
     :param group: Configuration group name. Defaults to 'json_rpc'.

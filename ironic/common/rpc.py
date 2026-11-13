@@ -30,7 +30,6 @@ VERSIONED_NOTIFIER = None
 ALLOWED_EXMODS = [
     exception.__name__,
 ]
-EXTRA_EXMODS = []
 GLOBAL_MANAGER = None
 
 MANAGER_TOPIC = 'ironic.conductor_manager'
@@ -79,7 +78,7 @@ def set_defaults(control_exchange):
 
 
 def get_allowed_exmods():
-    return ALLOWED_EXMODS + EXTRA_EXMODS
+    return ALLOWED_EXMODS
 
 
 class RequestContextSerializer(messaging.Serializer):

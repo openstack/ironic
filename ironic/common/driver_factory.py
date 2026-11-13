@@ -323,7 +323,7 @@ class BaseDriverFactory(object):
     _extension_manager = None
 
     # Entrypoint name containing the list of all available drivers/interfaces
-    _entrypoint_name = None
+    _entrypoint_name: str | None = None
     # Name of the [DEFAULT] section config option containing a list of enabled
     # drivers/interfaces
     _enabled_driver_list_config_option = ''

@@ -103,10 +103,10 @@ class SwitchDriverBase(object, metaclass=abc.ABCMeta):
     """
 
     # The name of the switch driver.
-    DRIVER_NAME = None
+    DRIVER_NAME: str | None = None
 
     # The version of the switch driver.
-    DRIVER_VERSION = None
+    DRIVER_VERSION: str | None = None
 
     # Whether this driver is supported. Drivers should set this to False
     # if they are deprecated or experimental.

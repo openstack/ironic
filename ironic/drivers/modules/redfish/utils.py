@@ -357,7 +357,9 @@ class SessionCache(object):
         auto=sushy.auth.SessionOrBasicAuth
     )
 
-    _sessions = collections.OrderedDict()
+    _sessions: collections.OrderedDict[
+        tuple[str, str | None, str | bool, str], sushy.Sushy
+    ] = collections.OrderedDict()
 
     def __init__(self, driver_info):
         # Hash the password in the data structure, so we can

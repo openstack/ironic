@@ -118,7 +118,7 @@ class GlanceImageService(object):
     #          url_expires_at=<expiration_time>
     #     )
     # }
-    _cache = {}
+    _cache: dict[str, TempUrlCacheElement] = {}
 
     def __init__(self, client=None, context=None):
         self.client = client
