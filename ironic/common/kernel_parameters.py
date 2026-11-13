@@ -103,7 +103,7 @@ class KernelCommandLine:
         return output
 
     @classmethod
-    def parse(cls, command_line: str):
+    def parse(cls, command_line: str) -> 'ParsedKernelCommandLine':
         try:
             tree = KernelParameterParser.parse(command_line.strip())
             return KernelParameterTransformer().transform(tree)

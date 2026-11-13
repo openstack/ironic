@@ -16,12 +16,13 @@
 from http import client as http_client
 import json
 import socket
-import typing
+from typing import Any
 import urllib
 
 from oslo_log import log as logging
 from oslo_utils import netutils
 import stevedore
+from stevedore import extension
 
 from ironic.common import exception
 from ironic.common.i18n import _
@@ -487,9 +488,9 @@ def missing_entrypoints_callback(names):
     raise RuntimeError(error % ', '.join(names))
 
 
-def _inspection_hooks_manager(intf: str,
-                              enabled_hooks: typing.List[str],
-                              *args):
+def _inspection_hooks_manager(
+    intf: str, enabled_hooks: list[str], *args: Any
+) -> stevedore.NamedExtensionManager[hooks_base.InspectionHook]:
     """Create a Stevedore extension manager for inspection hooks.
 
     :param intf: Inspection interface
@@ -509,7 +510,9 @@ def _inspection_hooks_manager(intf: str,
     return _HOOKS_MGR[intf]
 
 
-def validate_inspection_hooks(intf: str, enabled_hooks: typing.List[str]):
+def validate_inspection_hooks(
+    intf: str, enabled_hooks: list[str]
+) -> list[extension.Extension[hooks_base.InspectionHook]]:
     """Validate the enabled inspection hooks.
 
     :param intf: Inspection interface

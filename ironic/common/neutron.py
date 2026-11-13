@@ -10,9 +10,12 @@
 # License for the specific language governing permissions and limitations
 # under the License.
 
-from collections.abc import Mapping
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
 import copy
 import ipaddress
+from typing import Any, TYPE_CHECKING
 
 import openstack
 from openstack.connection import exceptions as openstack_exc
@@ -31,6 +34,9 @@ from ironic.common.network import record_vif
 from ironic.common.pxe_utils import DHCP_CLIENT_ID
 from ironic.conf import CONF
 from ironic import objects
+
+if TYPE_CHECKING:
+    from ironic.conductor.task_manager import TaskManager
 
 LOG = log.getLogger(__name__)
 
@@ -343,8 +349,12 @@ def _add_ip_addresses_for_ipv6_stateful(context, port, client):
         update_neutron_port(context, port.id, attrs, client=client)
 
 
-def add_ports_to_network(task, network_uuid, net_type: NetType,
-                         security_groups=None):
+def add_ports_to_network(
+    task: TaskManager,
+    network_uuid: str,
+    net_type: NetType,
+    security_groups: Sequence[str] | None = None,
+) -> dict[str, str]:
     """Create neutron ports to boot the ramdisk.
 
     Create neutron ports for each pxe_enabled port on task.node to boot
@@ -412,7 +422,7 @@ def add_ports_to_network(task, network_uuid, net_type: NetType,
 
     for ironic_port in ports_to_create:
         # Start with a clean state for each port
-        port_attrs = copy.deepcopy(attrs)
+        port_attrs: dict[str, Any] = copy.deepcopy(attrs)
         update_port_attrs = copy.deepcopy(update_attrs)
 
         # Skip ports that are missing required information for deploy.
@@ -517,7 +527,9 @@ def add_ports_to_network(task, network_uuid, net_type: NetType,
     return ports
 
 
-def remove_ports_from_network(task, network_uuid, net_type: NetType):
+def remove_ports_from_network(
+    task: TaskManager, network_uuid: str, net_type: NetType
+) -> None:
     """Deletes the neutron ports created for booting the ramdisk.
 
     :param task: a TaskManager instance.
@@ -544,7 +556,9 @@ def remove_ports_from_network(task, network_uuid, net_type: NetType):
         remove_neutron_ports(task, params, net_type)
 
 
-def remove_neutron_ports(task, params, net_type: NetType):
+def remove_neutron_ports(
+    task: TaskManager, params: dict[str, Any], net_type: NetType
+) -> None:
     """Deletes the neutron ports matched by params.
 
     This cleans up the neutron ports matched by params as well as any stale
@@ -897,7 +911,9 @@ def get_local_group_information(task, portgroup):
     }
 
 
-def rollback_ports(task, network_uuid, net_type: NetType):
+def rollback_ports(
+    task: TaskManager, network_uuid: str, net_type: NetType
+) -> None:
     """Attempts to delete any ports created by cleaning/provisioning
 
     Purposefully will not raise any exceptions so error handling can
@@ -1062,8 +1078,9 @@ def _get_network_by_uuid_or_name(client, uuid_or_name, net_type=_('network')):
     return network
 
 
-def get_vif_info(client, vif_id: str
-                 ) -> Mapping[str, str | list[str] | None]:
+def get_vif_info(
+    client: NeutronNetworkClient, vif_id: str
+) -> Mapping[str, str | list[str] | None]:
     """Return details of a neutron port and its network for TBN matching.
 
     :param client: A Neutron client object.

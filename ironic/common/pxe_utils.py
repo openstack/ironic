@@ -1370,7 +1370,7 @@ def clean_up_pxe_env(task, images_info, ipxe_enabled=False):
     TFTPImageCache().clean_up()
 
 
-def place_loaders_for_boot(base_path: str | os.PathLike[str]):
+def place_loaders_for_boot(base_path: str | os.PathLike[str]) -> None:
     """Place configured bootloaders from the host OS.
 
     Example: grubaa64.efi:/path/to/grub-aarch64.efi,...
