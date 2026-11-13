@@ -14,6 +14,7 @@
 #    under the License.
 
 import ast
+from typing import Any
 
 from oslo_versionedobjects import fields as object_fields
 
@@ -79,14 +80,15 @@ class ListOfObjectsField(object_fields.ListOfObjectsField):
     pass
 
 
-class FlexibleDict(object_fields.FieldType):
+# Flexible dictionaries contain arbitrary, schema-less object field data.
+class FlexibleDict(object_fields.FieldType[dict[str, Any]]):
     def coerce(self, obj, attr, value):
         if isinstance(value, str):
             value = ast.literal_eval(value)
         return dict(value)
 
 
-class FlexibleDictField(object_fields.AutoTypedField):
+class FlexibleDictField(object_fields.AutoTypedField[dict[str, Any]]):
     AUTO_TYPE = FlexibleDict()
 
     # TODO(lucasagomes): In our code we've always translated None to {},
@@ -98,7 +100,8 @@ class FlexibleDictField(object_fields.AutoTypedField):
         super(FlexibleDictField, self)._null(obj, attr)
 
 
-class ListOfFlexibleDictsField(object_fields.AutoTypedField):
+class ListOfFlexibleDictsField(
+        object_fields.AutoTypedField[list[dict[str, Any]]]):
     AUTO_TYPE = object_fields.List(FlexibleDict())
 
 
@@ -141,10 +144,10 @@ class NotificationStatusField(object_fields.BaseEnumField):
     AUTO_TYPE = NotificationStatus()
 
 
-class MACAddress(object_fields.FieldType):
+class MACAddress(object_fields.FieldType[str]):
     def coerce(self, obj, attr, value):
         return utils.validate_and_normalize_mac(value)
 
 
-class MACAddressField(object_fields.AutoTypedField):
+class MACAddressField(object_fields.AutoTypedField[str]):
     AUTO_TYPE = MACAddress()

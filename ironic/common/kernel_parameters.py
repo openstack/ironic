@@ -203,7 +203,8 @@ KernelParameterParser = lark.Lark(KERNEL_PARAMETER_GRAMMAR,
                                   strict=True)
 
 
-class KernelParameterTransformer(lark.Transformer):
+class KernelParameterTransformer(
+        lark.Transformer[lark.Token, ParsedKernelCommandLine]):
     def kernel_command_line(self, items):
         return ParsedKernelCommandLine(items[0], items[1] or '')
 

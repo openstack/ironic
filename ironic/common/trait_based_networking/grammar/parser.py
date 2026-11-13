@@ -55,7 +55,9 @@ FilterExpressionParser = lark.Lark(FILTER_EXPRESSION_GRAMMAR,
                                    start=FILTER_EXPRESSION_GRAMMAR_START_RULE)
 
 
-class FilterExpressionTransformer(lark.Transformer):
+class FilterExpressionTransformer(
+    lark.Transformer[lark.Token, 'tbn_base.FilterExpression']
+):
     def op_and(self, items):
         return tbn_base.Operator.AND
 

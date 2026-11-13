@@ -17,7 +17,7 @@ from collections import abc
 from ironic.common.i18n import _
 
 
-class ShallowMaskList(abc.MutableSequence):
+class ShallowMaskList(abc.MutableSequence[object]):
     """A proxy list to maintain original list and applies masking on the fly.
 
     This class implements the MutableSequence ABC to provide a complete
@@ -77,7 +77,7 @@ class ShallowMaskList(abc.MutableSequence):
         return "[%s]" % ", ".join(items)
 
 
-class ShallowMaskDict(abc.MutableMapping):
+class ShallowMaskDict(abc.MutableMapping[str, object]):
     """Dictionary wrapper to mask sensitive fields on the fly.
 
     This class implements the MutableMapping ABC to provide a complete

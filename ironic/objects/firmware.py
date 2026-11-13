@@ -108,7 +108,9 @@ class FirmwareComponent(base.IronicObject):
 
 
 @base.IronicObjectRegistry.register
-class FirmwareComponentList(base.IronicObjectListBase, base.IronicObject):
+class FirmwareComponentList(
+    base.IronicObjectListBase[FirmwareComponent], base.IronicObject
+):
     # Version 1.0: Initial version
     # Version 1.1: Relevant methods changed to be remotable methods.
     VERSION = '1.1'

@@ -29,12 +29,15 @@ from ironic.common import states
 from ironic.common import swift
 from ironic.common import utils
 from ironic.conf import CONF
+from ironic.drivers.modules.inspector.hooks import base as hooks_base
 from ironic.drivers.modules import ipmitool
 from ironic import objects
 from ironic.objects import node_inventory
 
 LOG = logging.getLogger(__name__)
-_HOOKS_MGR: dict[str, stevedore.NamedExtensionManager] = {}
+_HOOKS_MGR: dict[
+    str, stevedore.NamedExtensionManager[hooks_base.InspectionHook]
+] = {}
 _OBJECT_NAME_PREFIX = 'inspector_data'
 AUTO_DISCOVERED_FLAG = 'auto_discovered'
 CALLBACK_API_ENDPOINT = '/continue_inspection'

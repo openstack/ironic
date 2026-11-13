@@ -312,7 +312,9 @@ class RunbookTrait(base.IronicObject):
 
 
 @base.IronicObjectRegistry.register
-class RunbookTraitList(base.IronicObjectListBase, base.IronicObject):
+class RunbookTraitList(
+    base.IronicObjectListBase[RunbookTrait], base.IronicObject
+):
     # Version 1.0: Initial version
     VERSION = '1.0'
 

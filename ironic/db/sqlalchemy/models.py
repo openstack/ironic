@@ -79,7 +79,7 @@ def _truncate_event(event, max_bytes):
         + encoded[-tail_limit:].decode("utf-8", errors="ignore")
     )
 
-class TruncatedText(types.TypeDecorator):
+class TruncatedText(types.TypeDecorator[str]):
     """Custom type to truncate text to MySQL's 64k limit."""
 
     impl = types.Text

@@ -40,7 +40,7 @@ class SwitchPortConfig:
 
     mode: str
     native_vlan: Optional[int] = None
-    allowed_vlans: Optional[list] = None
+    allowed_vlans: list[int] | None = None
     mtu: Optional[int] = None
 
     @classmethod

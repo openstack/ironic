@@ -19,7 +19,7 @@ from ironic.common import exception
 from ironic.common import kernel_parameters as kp
 
 
-class ExplicitAbsolutePath(types.ConfigType):
+class ExplicitAbsolutePath(types.ConfigType[str]):
     """Explicit Absolute path type.
 
     Absolute path values do not get transformed and are returned as
@@ -60,7 +60,7 @@ class ExplicitAbsolutePath(types.ConfigType):
         return self.quote_trailing_and_leading_space(value)
 
 
-class KernelParameterString(types.ConfigType):
+class KernelParameterString(types.ConfigType[str]):
     """A string containing valid kernel parameters
 
     String will be validated by a custom grammar.
@@ -107,7 +107,7 @@ class KernelParameterString(types.ConfigType):
         return self.quote_trailing_and_leading_space(value)
 
 
-class SwitchPortConfigString(types.ConfigType):
+class SwitchPortConfigString(types.ConfigType[str]):
     """A string using valid switch port configuration syntax."""
 
     TYPE_NAME = 'switchport_config_string'

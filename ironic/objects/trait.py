@@ -87,7 +87,7 @@ class Trait(base.IronicObject):
 
 
 @base.IronicObjectRegistry.register
-class TraitList(base.IronicObjectListBase, base.IronicObject):
+class TraitList(base.IronicObjectListBase[Trait], base.IronicObject):
     # Version 1.0: Initial version
     # Version 1.1: Relevant methods changed to be remotable methods.
     # Version 1.2: Revert get_trait_names to a normal method.

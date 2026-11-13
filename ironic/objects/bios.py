@@ -154,7 +154,9 @@ class BIOSSetting(base.IronicObject):
 
 
 @base.IronicObjectRegistry.register
-class BIOSSettingList(base.IronicObjectListBase, base.IronicObject):
+class BIOSSettingList(
+    base.IronicObjectListBase[BIOSSetting], base.IronicObject
+):
     # Version 1.0: Initial version
     # Version 1.1: Relevant methods changed to be remotable methods.
     VERSION = '1.1'

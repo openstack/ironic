@@ -14,6 +14,8 @@
 
 """Ironic common internal object model"""
 
+from typing import TypeVar
+
 from oslo_log import log
 from oslo_utils import versionutils
 from oslo_versionedobjects import base as object_base
@@ -354,7 +356,10 @@ class IronicObject(object_base.VersionedObject):
         return changes
 
 
-class IronicObjectListBase(object_base.ObjectListBase):
+IronicObjectT = TypeVar('IronicObjectT', bound=IronicObject)
+
+
+class IronicObjectListBase(object_base.ObjectListBase[IronicObjectT]):
 
     def as_dict(self):
         """Return the object represented as a dict.

@@ -267,7 +267,7 @@ def is_portlike_attached(
 def plan_vif_attach(
     traits: list[base.NetworkTrait],
     task: task_manager.TaskManager,
-    vif_info: dict
+    vif_info: dict[str, object]
 ) -> list[base.RenderedAction]:
     """Main entry point of TBN from _vif_attach_tbn in NeutronVIFPortIDMixIn
 
