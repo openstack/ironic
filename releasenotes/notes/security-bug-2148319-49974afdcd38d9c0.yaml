@@ -3,7 +3,7 @@ security:
   - |
     A vulnerability was discovered in an minimally documented feature of
     Ironic where an absolute path to a ``pxe_template`` override value could
-    be defined by an authenticated and privilged API user. The Ironic team has
+    be defined by an authenticated and privileged API user. The Ironic team has
     chosen to immediately deprecate and remove this functionality. To provide
     an immediate security fix, this functionality is now disabled by default.
     The functionality can be re-enabled via the

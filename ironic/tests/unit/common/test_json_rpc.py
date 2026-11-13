@@ -263,7 +263,7 @@ class TestService(TestCase):
                         }
                     })
 
-    @mock.patch.object(server.LOG, 'exception', autospec=True)
+    @mock.patch.object(server.LOG, 'error', autospec=True)
     def test_unexpected_failure(self, mock_log):
         body = self._request('crash', {'context': self.ctx})
         self._check(body,
@@ -271,7 +271,8 @@ class TestService(TestCase):
                         'message': 'boom',
                         'code': 500,
                     })
-        self.assertTrue(mock_log.called)
+        mock_log.assert_called_once_with('Unexpected RPC exception %s',
+                                         'RuntimeError')
 
     def test_method_not_found(self):
         body = self._request('banana', {'context': self.ctx})

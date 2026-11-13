@@ -289,7 +289,7 @@ on the Bare Metal service node(s) where ``ironic-conductor`` is running.
    Some distributions have chosen to minimize iPXE packaging to the
    ``snponly`` build of the iPXE binaries. This is because the drivers provided
    in the legacy ``ipxe.efi`` binary are geared for BIOS booting machines
-   and can create an unrealiable experience. Furtheremore, if the ``snponly``
+   and can create an unrealiable experience. Furthermore, if the ``snponly``
    version does not work on a particular piece of hardware, the fault likely
    lies with the UEFI firmware on the host or device itself. An alternative
    may be Grub2, however Grub2 is not designed around network boot as it's

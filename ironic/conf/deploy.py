@@ -246,7 +246,7 @@ opts = [
                 mutable=True,
                 help=_('Whether to allow deployment agents to perform lookup, '
                        'heartbeat operations during initial states of a '
-                       'machine lifecycle and by-pass the normal setup '
+                       'machine lifecycle and bypass the normal setup '
                        'procedures for a ramdisk. This feature also enables '
                        'power operations which are part of deployment '
                        'processes to be bypassed if the ramdisk has performed '

@@ -44,23 +44,23 @@ repos:
         files: .*\.(yaml|yml)$
         exclude: releasenotes/.*$
   - repo: https://github.com/Lucas-C/pre-commit-hooks
-    rev: v1.5.5
+    rev: v1.5.6
     hooks:
       - id: remove-tabs
         exclude: '.*\.(svg)$'
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.14.6
+    rev: v0.17.5
     hooks:
       - id: ruff-check
         args: ['--fix', '--unsafe-fixes']
   - repo: https://opendev.org/openstack/hacking
-    rev: 8.0.0
+    rev: 8.1.0
     hooks:
       - id: hacking
         additional_dependencies: []
         exclude: '^(doc|releasenotes|tools)/.*$'
   - repo: https://github.com/codespell-project/codespell
-    rev: v2.2.6
+    rev: v2.4.3
     hooks:
     - id: codespell
       args: [--write-changes]
@@ -81,7 +81,7 @@ repos:
         language: python
         types: [shell]
   - repo: https://github.com/PyCQA/bandit
-    rev: 1.9.1
+    rev: 1.9.4
     hooks:
       - id: bandit
         args: ["-x", "tests/", "-n5", "-ll", "-c", "tools/bandit.yml"]
