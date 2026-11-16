@@ -26,6 +26,31 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
 ]
 
+[dependency-groups]
+types = [
+    # NOTE(cardoe): mypy is in global-requirements but not in
+    # upper-constraints, so its version floats; pin it here so a new mypy
+    # release cannot break the gate. Bump the pin deliberately.
+    "mypy~=2.4.0",
+    # Stub packages for untyped dependencies; mypy deliberately does not honor
+    # the global ignore_missing_imports setting for packages that have stubs
+    # available in typeshed.
+    "types-greenlet",
+    "types-jmespath",
+    "types-jsonschema",
+    "types-netaddr",
+    "types-paramiko",
+    "types-psutil",
+    "types-Pygments",
+    "types-PySocks",
+    "types-python-dateutil",
+    "types-PyYAML",
+    "types-regex",
+    "types-simplejson",
+    "types-uWSGI",
+    "types-WebOb",
+]
+
 [project.urls]
 Homepage = "https://docs.openstack.org/ironic"
 Repository = "https://opendev.org/openstack/ironic"
