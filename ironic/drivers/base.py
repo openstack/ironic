@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import abc
 import collections
+from collections.abc import Callable, Collection
 import copy
 import dataclasses
 import functools
@@ -30,6 +31,7 @@ from typing import Any
 from typing import NotRequired
 from typing import TYPE_CHECKING
 from typing import TypedDict
+from typing import TypeVar
 
 from oslo_log import log as logging
 
@@ -40,6 +42,7 @@ from ironic.common import states
 
 if TYPE_CHECKING:
     from ironic.conductor.task_manager import TaskManager
+    from ironic import objects
 
 LOG = logging.getLogger(__name__)
 
@@ -319,7 +322,7 @@ class BaseInterface(abc.ABC):
         ...
 
     @abc.abstractmethod
-    def validate(self, task: TaskManager):
+    def validate(self, task: TaskManager) -> None:
         """Validate the driver-specific Node deployment info.
 
         This method validates whether the 'driver_info' and/or 'instance_info'
@@ -409,7 +412,7 @@ class BaseInterface(abc.ABC):
 
         return instance
 
-    def _execute_step(self, task: TaskManager, step: BaseStep):
+    def _execute_step(self, task: TaskManager, step: BaseStep) -> str | None:
         """Execute the step on task.node.
 
         A step must take a single positional argument: a TaskManager
@@ -424,7 +427,7 @@ class BaseInterface(abc.ABC):
         else:
             return getattr(self, step['step'])(task)
 
-    def get_clean_steps(self, task: TaskManager):
+    def get_clean_steps(self, task: TaskManager) -> list[CleanStep]:
         """Get a list of (enabled and disabled) clean steps for the interface.
 
         This function will return all clean steps (both enabled and disabled)
@@ -440,7 +443,11 @@ class BaseInterface(abc.ABC):
         """
         return self.clean_steps
 
-    def execute_clean_step(self, task: TaskManager, step: CleanStep):
+    def execute_clean_step(
+        self,
+        task: TaskManager,
+        step: CleanStep,
+    ) -> str | None:
         """Execute the clean step on task.node.
 
         A clean step must take a single positional argument: a TaskManager
@@ -462,7 +469,7 @@ class BaseInterface(abc.ABC):
         """
         return self._execute_step(task, step)
 
-    def get_deploy_steps(self, task: TaskManager):
+    def get_deploy_steps(self, task: TaskManager) -> list[DeployStep]:
         """Get a list of (enabled and disabled) deploy steps for the interface.
 
         This function will return all deploy steps (both enabled and disabled)
@@ -478,7 +485,11 @@ class BaseInterface(abc.ABC):
         """
         return self.deploy_steps
 
-    def execute_deploy_step(self, task: TaskManager, step: DeployStep):
+    def execute_deploy_step(
+        self,
+        task: TaskManager,
+        step: DeployStep,
+    ) -> str | None:
         """Execute the deploy step on task.node.
 
         A deploy step must take a single positional argument: a TaskManager
@@ -501,7 +512,7 @@ class BaseInterface(abc.ABC):
         """
         return self._execute_step(task, step)
 
-    def get_verify_steps(self, task: TaskManager):
+    def get_verify_steps(self, task: TaskManager) -> list[VerifyStep]:
         """Get a list of (enabled and disabled) verify steps for the interface.
 
         This function will return all verify steps (both enabled and disabled)
@@ -517,7 +528,9 @@ class BaseInterface(abc.ABC):
         """
         return self.verify_steps
 
-    def execute_verify_step(self, task: TaskManager, step: VerifyStep):
+    def execute_verify_step(
+        self, task: TaskManager, step: VerifyStep
+    ) -> str | None:
         """Execute the verify step on task.node.
 
         A verify step must take a single positional argument: a TaskManager
@@ -530,7 +543,7 @@ class BaseInterface(abc.ABC):
         """
         return self._execute_step(task, step)
 
-    def get_service_steps(self, task: TaskManager):
+    def get_service_steps(self, task: TaskManager) -> list[ServiceStep]:
         """Get a list of service steps for the interface.
 
         This function will return all service steps (both enabled and disabled)
@@ -546,7 +559,11 @@ class BaseInterface(abc.ABC):
         """
         return self.service_steps
 
-    def execute_service_step(self, task: TaskManager, step: ServiceStep):
+    def execute_service_step(
+        self,
+        task: TaskManager,
+        step: ServiceStep,
+    ) -> str | None:
         """Execute the service step on task.node.
 
         A service step must take a single positional argument: a TaskManager
@@ -565,7 +582,7 @@ class DeployInterface(BaseInterface):
     interface_type = 'deploy'
 
     @abc.abstractmethod
-    def deploy(self, task: TaskManager):
+    def deploy(self, task: TaskManager) -> str | None:
         """Perform a deployment to the task's node.
 
         Perform the necessary work to deploy an image onto the specified node.
@@ -579,7 +596,7 @@ class DeployInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def tear_down(self, task: TaskManager):
+    def tear_down(self, task: TaskManager) -> str | None:
         """Tear down a previous deployment on the task's node.
 
         Given a node that has been previously deployed to,
@@ -591,7 +608,7 @@ class DeployInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def prepare(self, task: TaskManager):
+    def prepare(self, task: TaskManager) -> None:
         """Prepare the deployment environment for the task's node.
 
         If preparation of the deployment environment ahead of time is possible,
@@ -607,7 +624,7 @@ class DeployInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def clean_up(self, task: TaskManager):
+    def clean_up(self, task: TaskManager) -> None:
         """Clean up the deployment environment for the task's node.
 
         If preparation of the deployment environment ahead of time is possible,
@@ -626,7 +643,7 @@ class DeployInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def take_over(self, task: TaskManager):
+    def take_over(self, task: TaskManager) -> None:
         """Take over management of this task's node from a dead conductor.
 
         If conductors' hosts maintain a static relationship to nodes, this
@@ -645,7 +662,7 @@ class DeployInterface(BaseInterface):
         """
         ...
 
-    def prepare_cleaning(self, task: TaskManager):
+    def prepare_cleaning(self, task: TaskManager) -> str | None:
         """Prepare the node for cleaning tasks.
 
         For example, nodes that use the Ironic Python Agent will need to
@@ -668,7 +685,7 @@ class DeployInterface(BaseInterface):
         """
         pass
 
-    def tear_down_cleaning(self, task: TaskManager):
+    def tear_down_cleaning(self, task: TaskManager) -> None:
         """Tear down after cleaning is completed.
 
         Given that cleaning is complete, do all cleanup and tear
@@ -681,9 +698,15 @@ class DeployInterface(BaseInterface):
         """
         pass
 
-    def heartbeat(self, task: TaskManager, callback_url, agent_version,
-                  agent_verify_ca=None, agent_status=None,
-                  agent_status_message=None):
+    def heartbeat(
+        self,
+        task: TaskManager,
+        callback_url: str,
+        agent_version: str | None,
+        agent_verify_ca: str | bool | None = None,
+        agent_status: str | None = None,
+        agent_status_message: str | None = None,
+    ) -> None:
         """Record a heartbeat for the node.
 
         :param task: A TaskManager instance containing the node to act on.
@@ -698,7 +721,7 @@ class DeployInterface(BaseInterface):
                     'the driver %(driver)s does not support heartbeating',
                     {'node': task.node.uuid, 'driver': task.node.driver})
 
-    def tear_down_service(self, task: TaskManager):
+    def tear_down_service(self, task: TaskManager) -> None:
         """Tear down after servicing is completed.
 
         Given that servicing is complete, do all cleanup and tear
@@ -709,7 +732,7 @@ class DeployInterface(BaseInterface):
         """
         pass
 
-    def prepare_service(self, task: TaskManager):
+    def prepare_service(self, task: TaskManager) -> str | None:
         """Prepare the node for servicing tasks.
 
         For example, nodes that use the Ironic Python Agent will need to
@@ -730,7 +753,7 @@ class DeployInterface(BaseInterface):
         """
         pass
 
-    def switch_interface(self, task: TaskManager):
+    def switch_interface(self, task: TaskManager) -> None:
         """Optionally switch the interface to use for deployment.
 
         This method is called at the beginning of deployment before validation
@@ -742,7 +765,7 @@ class DeployInterface(BaseInterface):
         """
         pass
 
-    def restore_interface(self, task: TaskManager):
+    def restore_interface(self, task: TaskManager) -> None:
         """Restore the original deploy interface for the node.
 
         This restores the deploy interface to the original interface
@@ -767,7 +790,7 @@ class DeployInterface(BaseInterface):
             task.node.del_driver_internal_info('original_deploy_interface')
             task.node.save()
 
-    def supports_deploy(self, task: TaskManager):
+    def supports_deploy(self, task: TaskManager) -> bool:
         """Check if deploy is supported for the given node by this interface.
 
         By default interfaces will claim to support deploy. Interfaces
@@ -806,7 +829,11 @@ class BootInterface(BaseInterface):
         return None
 
     @abc.abstractmethod
-    def prepare_ramdisk(self, task: TaskManager, ramdisk_params):
+    def prepare_ramdisk(
+        self,
+        task: TaskManager,
+        ramdisk_params: dict[str, Any],
+    ) -> None:
         """Prepares the boot of Ironic ramdisk.
 
         This method prepares the boot of the deploy or rescue ramdisk after
@@ -828,7 +855,7 @@ class BootInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def clean_up_ramdisk(self, task: TaskManager):
+    def clean_up_ramdisk(self, task: TaskManager) -> None:
         """Cleans up the boot of ironic ramdisk.
 
         This method cleans up the environment that was setup for booting the
@@ -840,7 +867,7 @@ class BootInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def prepare_instance(self, task: TaskManager):
+    def prepare_instance(self, task: TaskManager) -> None:
         """Prepares the boot of instance.
 
         This method prepares the boot of the instance after reading
@@ -852,7 +879,7 @@ class BootInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def clean_up_instance(self, task: TaskManager):
+    def clean_up_instance(self, task: TaskManager) -> None:
         """Cleans up the boot of instance.
 
         This method cleans up the environment that was setup for booting
@@ -863,7 +890,7 @@ class BootInterface(BaseInterface):
         """
         ...
 
-    def validate_rescue(self, task: TaskManager):
+    def validate_rescue(self, task: TaskManager) -> None:
         """Validate that the node has required properties for rescue.
 
         :param task: A TaskManager instance with the node being checked
@@ -874,7 +901,7 @@ class BootInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='validate_rescue')
 
-    def validate_inspection(self, task: TaskManager):
+    def validate_inspection(self, task: TaskManager) -> None:
         """Validate that the node has required properties for inspection.
 
         :param task: A TaskManager instance with the node being checked
@@ -891,7 +918,7 @@ class PowerInterface(BaseInterface):
     interface_type = 'power'
 
     @abc.abstractmethod
-    def get_power_state(self, task: TaskManager):
+    def get_power_state(self, task: TaskManager) -> str:
         """Return the power state of the task's node.
 
         :param task: A TaskManager instance containing the node to act on.
@@ -901,7 +928,12 @@ class PowerInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def set_power_state(self, task: TaskManager, power_state, timeout=None):
+    def set_power_state(
+        self,
+        task: TaskManager,
+        power_state: str,
+        timeout: int | None = None,
+    ) -> None:
         """Set the power state of the task's node.
 
         :param task: A TaskManager instance containing the node to act on.
@@ -913,7 +945,7 @@ class PowerInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def reboot(self, task: TaskManager, timeout=None):
+    def reboot(self, task: TaskManager, timeout: int | None = None) -> None:
         """Perform a hard reboot of the task's node.
 
         Drivers are expected to properly handle case when node is powered off
@@ -926,7 +958,7 @@ class PowerInterface(BaseInterface):
         """
         ...
 
-    def get_supported_power_states(self, task: TaskManager):
+    def get_supported_power_states(self, task: TaskManager) -> list[str]:
         """Get a list of the supported power states.
 
         :param task: A TaskManager instance containing the node to act on.
@@ -935,7 +967,7 @@ class PowerInterface(BaseInterface):
         """
         return [states.POWER_ON, states.POWER_OFF, states.REBOOT]
 
-    def supports_power_sync(self, task: TaskManager):
+    def supports_power_sync(self, task: TaskManager) -> bool:
         """Check if power sync is supported for the given node.
 
         If ``False``, the conductor will simply store whatever
@@ -953,7 +985,7 @@ class ConsoleInterface(BaseInterface):
     interface_type = "console"
 
     @abc.abstractmethod
-    def start_console(self, task: TaskManager):
+    def start_console(self, task: TaskManager) -> None:
         """Start a remote console for the task's node.
 
         This method should not raise an exception if console already started.
@@ -963,7 +995,7 @@ class ConsoleInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def stop_console(self, task: TaskManager):
+    def stop_console(self, task: TaskManager) -> None:
         """Stop the remote console session for the task's node.
 
         :param task: A TaskManager instance containing the node to act on.
@@ -971,7 +1003,7 @@ class ConsoleInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def get_console(self, task: TaskManager):
+    def get_console(self, task: TaskManager) -> dict[str, Any]:
         """Get connection information about the console.
 
         This method should return the necessary information for the
@@ -988,7 +1020,7 @@ class RescueInterface(BaseInterface):
     interface_type = "rescue"
 
     @abc.abstractmethod
-    def rescue(self, task: TaskManager):
+    def rescue(self, task: TaskManager) -> str:
         """Boot the task's node into a rescue environment.
 
         :param task: A TaskManager instance containing the node to act on.
@@ -1000,7 +1032,7 @@ class RescueInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def unrescue(self, task: TaskManager):
+    def unrescue(self, task: TaskManager) -> str:
         """Tear down the rescue environment, and return to normal.
 
         :param task: A TaskManager instance containing the node to act on.
@@ -1010,7 +1042,7 @@ class RescueInterface(BaseInterface):
         """
         ...
 
-    def clean_up(self, task: TaskManager):
+    def clean_up(self, task: TaskManager) -> None:
         """Clean up the rescue environment for the task's node.
 
         This is particularly useful for nodes where rescuing is asynchronous
@@ -1151,7 +1183,12 @@ class VendorInterface(BaseInterface):
         return inst
 
     @abc.abstractmethod
-    def validate(self, task: TaskManager, method=None, **kwargs):
+    def validate(
+        self,
+        task: TaskManager,
+        method: str | None = None,
+        **kwargs: Any,
+    ) -> None:
         """Validate vendor-specific actions.
 
         If invalid, raises an exception; otherwise returns None.
@@ -1185,7 +1222,7 @@ class ManagementInterface(BaseInterface):
     interface_type = 'management'
 
     @abc.abstractmethod
-    def get_supported_boot_devices(self, task: TaskManager):
+    def get_supported_boot_devices(self, task: TaskManager) -> list[str]:
         """Get a list of the supported boot devices.
 
         :param task: A task from TaskManager.
@@ -1195,7 +1232,12 @@ class ManagementInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def set_boot_device(self, task: TaskManager, device, persistent=False):
+    def set_boot_device(
+        self,
+        task: TaskManager,
+        device: str,
+        persistent: bool = False,
+    ) -> None:
         """Set the boot device for a node.
 
         Set the boot device to use on next reboot of the node.
@@ -1213,7 +1255,10 @@ class ManagementInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def get_boot_device(self, task: TaskManager):
+    def get_boot_device(
+        self,
+        task: TaskManager,
+    ) -> dict[str, str | bool | None]:
         """Get the current boot device for a node.
 
         Provides the current boot device of the node. Be aware that not
@@ -1233,7 +1278,7 @@ class ManagementInterface(BaseInterface):
         """
         ...
 
-    def get_supported_boot_modes(self, task: TaskManager):
+    def get_supported_boot_modes(self, task: TaskManager) -> list[str]:
         """Get a list of the supported boot modes.
 
         NOTE: Not all drivers support this method. Older hardware
@@ -1253,7 +1298,7 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='get_supported_boot_modes')
 
-    def set_boot_mode(self, task: TaskManager, mode):
+    def set_boot_mode(self, task: TaskManager, mode: str) -> None:
         """Set the boot mode for a node.
 
         Set the boot mode to use on next reboot of the node.
@@ -1278,7 +1323,7 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='set_boot_mode')
 
-    def get_boot_mode(self, task: TaskManager):
+    def get_boot_mode(self, task: TaskManager) -> str | None:
         """Get the current boot mode for a node.
 
         Provides the current boot mode of the node.
@@ -1298,7 +1343,7 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='get_boot_mode')
 
-    def get_secure_boot_state(self, task: TaskManager):
+    def get_secure_boot_state(self, task: TaskManager) -> bool | None:
         """Get the current secure boot state for the node.
 
         NOTE: Not all drivers support this method. Older hardware
@@ -1315,7 +1360,7 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='get_secure_boot_state')
 
-    def set_secure_boot_state(self, task: TaskManager, state):
+    def set_secure_boot_state(self, task: TaskManager, state: bool) -> None:
         """Set the current secure boot state for the node.
 
         NOTE: Not all drivers support this method. Older hardware
@@ -1332,7 +1377,7 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='set_secure_boot_state')
 
-    def get_node_health(self, task: TaskManager):
+    def get_node_health(self, task: TaskManager) -> str | None:
         """Get the current health status for a node.
 
         Retrieves hardware health status from the BMC if available.
@@ -1356,7 +1401,10 @@ class ManagementInterface(BaseInterface):
             driver=task.node.driver, extension='get_node_health')
 
     @abc.abstractmethod
-    def get_sensors_data(self, task: TaskManager):
+    def get_sensors_data(
+        self,
+        task: TaskManager,
+    ) -> dict[str, dict[str, dict[str, Any]]]:
         """Get sensors data method.
 
         :param task: A TaskManager instance.
@@ -1420,7 +1468,7 @@ class ManagementInterface(BaseInterface):
         """
         raise NotImplementedError
 
-    def inject_nmi(self, task: TaskManager):
+    def inject_nmi(self, task: TaskManager) -> None:
         """Inject NMI, Non Maskable Interrupt.
 
         Inject NMI (Non Maskable Interrupt) for a node immediately.
@@ -1431,7 +1479,11 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='inject_nmi')
 
-    def get_supported_indicators(self, task: TaskManager, component=None):
+    def get_supported_indicators(
+        self,
+        task: TaskManager,
+        component: str | None = None,
+    ) -> dict[str, dict[str, dict[str, Any]]]:
         """Get a map of the supported indicators (e.g. LEDs).
 
         :param task: A task from TaskManager.
@@ -1479,8 +1531,8 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='get_supported_indicators')
 
-    def set_indicator_state(self, task: TaskManager, component,
-                            indicator, state):
+    def set_indicator_state(self, task: TaskManager, component: str,
+                            indicator: str, state: str) -> None:
         """Set indicator on the hardware component to the desired state.
 
         :param task: A task from TaskManager.
@@ -1497,7 +1549,12 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='set_indicator_state')
 
-    def get_indicator_state(self, task: TaskManager, component, indicator):
+    def get_indicator_state(
+        self,
+        task: TaskManager,
+        component: str,
+        indicator: str,
+    ) -> str:
         """Get current state of the indicator of the hardware component.
 
         :param task: A task from TaskManager.
@@ -1515,7 +1572,7 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='get_indicator_state')
 
-    def detect_vendor(self, task: TaskManager):
+    def detect_vendor(self, task: TaskManager) -> str | None:
         """Detects, stores, and returns the hardware vendor.
 
         If the Node object ``properties`` field does not already contain
@@ -1533,7 +1590,7 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='detect_vendor')
 
-    def get_mac_addresses(self, task: TaskManager):
+    def get_mac_addresses(self, task: TaskManager) -> list[str]:
         """Get MAC address information for the node.
 
         :param task: A TaskManager instance containing the node to act on.
@@ -1544,7 +1601,10 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='get_mac_addresses')
 
-    def get_virtual_media(self, task: TaskManager):
+    def get_virtual_media(
+        self,
+        task: TaskManager,
+    ) -> list[dict[str, str | bool | list[str] | None]]:
         """Get all virtual media devices from the node.
 
         :param task: A TaskManager instance containing the node to act on.
@@ -1554,7 +1614,12 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='get_virtual_media')
 
-    def attach_virtual_media(self, task: TaskManager, device_type, image_url):
+    def attach_virtual_media(
+        self,
+        task: TaskManager,
+        device_type: str,
+        image_url: str,
+    ) -> None:
         """Attach a virtual media device to the node.
 
         :param task: A TaskManager instance containing the node to act on.
@@ -1567,7 +1632,11 @@ class ManagementInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='attach_virtual_media')
 
-    def detach_virtual_media(self, task: TaskManager, device_types=None):
+    def detach_virtual_media(
+        self,
+        task: TaskManager,
+        device_types: Collection[str] | None = None,
+    ) -> None:
         """Detach some or all virtual media devices from the node.
 
         :param task: A TaskManager instance containing the node to act on.
@@ -1589,7 +1658,7 @@ class InspectInterface(BaseInterface):
     """The properties required by scheduler/deploy."""
 
     @abc.abstractmethod
-    def inspect_hardware(self, task: TaskManager):
+    def inspect_hardware(self, task: TaskManager) -> str | None:
         """Inspect hardware.
 
         Inspect hardware to obtain the essential & additional hardware
@@ -1603,7 +1672,7 @@ class InspectInterface(BaseInterface):
         """
         ...
 
-    def abort(self, task: TaskManager):
+    def abort(self, task: TaskManager) -> None:
         """Abort asynchronized hardware inspection.
 
         Abort an ongoing hardware introspection, this is only used for
@@ -1619,8 +1688,8 @@ class InspectInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='abort')
 
-    def continue_inspection(self, task: TaskManager, inventory,
-                            plugin_data=None):
+    def continue_inspection(self, task: TaskManager, inventory: dict[str, Any],
+                            plugin_data: dict[str, Any] | None = None) -> None:
         """Continue in-band hardware inspection.
 
         Should not be implemented for purely out-of-band implementations.
@@ -1652,7 +1721,11 @@ class BIOSInterface(BaseInterface):
     interface_type = 'bios'
 
     @abc.abstractmethod
-    def apply_configuration(self, task: TaskManager, settings):
+    def apply_configuration(
+        self,
+        task: TaskManager,
+        settings: dict[str, Any],
+    ) -> str | None:
         """Validate & apply BIOS settings on the given node.
 
         This method takes the BIOS settings from the settings param and
@@ -1677,7 +1750,7 @@ class BIOSInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def factory_reset(self, task: TaskManager):
+    def factory_reset(self, task: TaskManager) -> str | None:
         """Reset BIOS configuration to factory default on the given node.
 
         This method resets BIOS configuration to factory default on the
@@ -1694,7 +1767,7 @@ class BIOSInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def cache_bios_settings(self, task: TaskManager):
+    def cache_bios_settings(self, task: TaskManager) -> None:
         """Store or update BIOS properties on the given node.
 
         This method stores BIOS properties to the bios_settings table during
@@ -1725,7 +1798,7 @@ class RAIDInterface(BaseInterface):
         """
         return {}
 
-    def validate(self, task: TaskManager):
+    def validate(self, task: TaskManager) -> None:
         """Validates the RAID Interface.
 
         This method validates the properties defined by Ironic for RAID
@@ -1741,7 +1814,11 @@ class RAIDInterface(BaseInterface):
             return
         self.validate_raid_config(task, target_raid_config)
 
-    def validate_raid_config(self, task: TaskManager, raid_config):
+    def validate_raid_config(
+        self,
+        task: TaskManager,
+        raid_config: dict[str, Any]
+    ) -> None:
         """Validates the given RAID configuration.
 
         This method validates the given RAID configuration.  Driver
@@ -1761,10 +1838,14 @@ class RAIDInterface(BaseInterface):
     # deploy_step decorator. The RAID_APPLY_CONFIGURATION_ARGSINFO variable may
     # be used for the deploy_step argsinfo argument. The create_configuration
     # method must also accept a delete_existing argument.
-    def apply_configuration(self, task: TaskManager, raid_config,
-                            create_root_volume=True,
-                            create_nonroot_volumes=True,
-                            delete_existing=True):
+    def apply_configuration(
+        self,
+        task: TaskManager,
+        raid_config: dict[str, Any],
+        create_root_volume: bool = True,
+        create_nonroot_volumes: bool = True,
+        delete_existing: bool = True,
+    ) -> str:
         """Applies RAID configuration on the given node.
 
         :param task: A TaskManager instance.
@@ -1792,10 +1873,13 @@ class RAIDInterface(BaseInterface):
             delete_existing=delete_existing)
 
     @abc.abstractmethod
-    def create_configuration(self, task,
-                             create_root_volume=True,
-                             create_nonroot_volumes=True,
-                             delete_existing=True):
+    def create_configuration(
+        self,
+        task: TaskManager,
+        create_root_volume: bool = True,
+        create_nonroot_volumes: bool = True,
+        delete_existing: bool = True
+    ) -> str:
         """Creates RAID configuration on the given node.
 
         This method creates a RAID configuration on the given node.
@@ -1824,7 +1908,7 @@ class RAIDInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def delete_configuration(self, task: TaskManager):
+    def delete_configuration(self, task: TaskManager) -> str:
         """Deletes RAID configuration on the given node.
 
         This method deletes the RAID configuration on the give node.
@@ -1868,7 +1952,7 @@ class NetworkInterface(BaseInterface):
         """
         return {}
 
-    def validate(self, task: TaskManager):
+    def validate(self, task: TaskManager) -> None:
         """Validates the network interface.
 
         :param task: A TaskManager instance.
@@ -1878,7 +1962,7 @@ class NetworkInterface(BaseInterface):
         """
 
     @abc.abstractmethod
-    def port_changed(self, task: TaskManager, port_obj):
+    def port_changed(self, task: TaskManager, port_obj: objects.Port) -> None:
         """Handle any actions required when a port changes
 
         :param task: A TaskManager instance.
@@ -1888,7 +1972,11 @@ class NetworkInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def portgroup_changed(self, task: TaskManager, portgroup_obj):
+    def portgroup_changed(
+        self,
+        task: TaskManager,
+        portgroup_obj: objects.Portgroup,
+    ) -> None:
         """Handle any actions required when a port changes
 
         :param task: A TaskManager instance.
@@ -1898,7 +1986,7 @@ class NetworkInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def vif_attach(self, task: TaskManager, vif_info):
+    def vif_attach(self, task: TaskManager, vif_info: dict[str, Any]) -> None:
         """Attach a virtual network interface to a node
 
         :param task: A TaskManager instance.
@@ -1910,7 +1998,7 @@ class NetworkInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def vif_detach(self, task: TaskManager, vif_id):
+    def vif_detach(self, task: TaskManager, vif_id: str) -> None:
         """Detach a virtual network interface from a node
 
         :param task: A TaskManager instance.
@@ -1920,7 +2008,7 @@ class NetworkInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def vif_list(self, task: TaskManager):
+    def vif_list(self, task: TaskManager) -> list[dict[str, str]]:
         """List attached VIF IDs for a node
 
         :param task: A TaskManager instance.
@@ -1930,7 +2018,11 @@ class NetworkInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def get_current_vif(self, task: TaskManager, p_obj):
+    def get_current_vif(
+        self,
+        task: TaskManager,
+        p_obj: objects.Port | objects.Portgroup,
+    ) -> str | None:
         """Returns the currently used VIF associated with port or portgroup
 
         We are booting the node only in one network at a time, and presence of
@@ -1946,7 +2038,7 @@ class NetworkInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def add_provisioning_network(self, task: TaskManager):
+    def add_provisioning_network(self, task: TaskManager) -> None:
         """Add the provisioning network to a node.
 
         :param task: A TaskManager instance.
@@ -1955,7 +2047,7 @@ class NetworkInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def remove_provisioning_network(self, task: TaskManager):
+    def remove_provisioning_network(self, task: TaskManager) -> None:
         """Remove the provisioning network from a node.
 
         :param task: A TaskManager instance.
@@ -1963,7 +2055,7 @@ class NetworkInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def configure_tenant_networks(self, task: TaskManager):
+    def configure_tenant_networks(self, task: TaskManager) -> None:
         """Configure tenant networks for a node.
 
         :param task: A TaskManager instance.
@@ -1972,7 +2064,7 @@ class NetworkInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def unconfigure_tenant_networks(self, task: TaskManager):
+    def unconfigure_tenant_networks(self, task: TaskManager) -> None:
         """Unconfigure tenant networks for a node.
 
         :param task: A TaskManager instance.
@@ -1980,7 +2072,7 @@ class NetworkInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def add_cleaning_network(self, task: TaskManager):
+    def add_cleaning_network(self, task: TaskManager) -> dict[str, str]:
         """Add the cleaning network to a node.
 
         :param task: A TaskManager instance.
@@ -1990,7 +2082,7 @@ class NetworkInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def remove_cleaning_network(self, task: TaskManager):
+    def remove_cleaning_network(self, task: TaskManager) -> None:
         """Remove the cleaning network from a node.
 
         :param task: A TaskManager instance.
@@ -1998,7 +2090,7 @@ class NetworkInterface(BaseInterface):
         """
         ...
 
-    def validate_rescue(self, task: TaskManager):
+    def validate_rescue(self, task: TaskManager) -> None:
         """Validates the network interface for rescue operation.
 
         :param task: A TaskManager instance.
@@ -2008,7 +2100,7 @@ class NetworkInterface(BaseInterface):
         """
         pass
 
-    def add_rescuing_network(self, task: TaskManager):
+    def add_rescuing_network(self, task: TaskManager) -> dict[str, str]:
         """Add the rescuing network to the node.
 
         :param task: A TaskManager instance.
@@ -2019,7 +2111,7 @@ class NetworkInterface(BaseInterface):
         """
         return {}
 
-    def remove_rescuing_network(self, task: TaskManager):
+    def remove_rescuing_network(self, task: TaskManager) -> None:
         """Removes the rescuing network from a node.
 
         :param task: A TaskManager instance.
@@ -2030,7 +2122,7 @@ class NetworkInterface(BaseInterface):
         """
         pass
 
-    def validate_inspection(self, task: TaskManager):
+    def validate_inspection(self, task: TaskManager) -> None:
         """Validate that the node has required properties for inspection.
 
         :param task: A TaskManager instance with the node being checked
@@ -2041,7 +2133,7 @@ class NetworkInterface(BaseInterface):
         raise exception.UnsupportedDriverExtension(
             driver=task.node.driver, extension='validate_inspection')
 
-    def add_inspection_network(self, task: TaskManager):
+    def add_inspection_network(self, task: TaskManager) -> dict[str, str]:
         """Add the inspection network to the node.
 
         :param task: A TaskManager instance.
@@ -2052,7 +2144,7 @@ class NetworkInterface(BaseInterface):
         """
         return {}
 
-    def remove_inspection_network(self, task: TaskManager):
+    def remove_inspection_network(self, task: TaskManager) -> None:
         """Removes the inspection network from a node.
 
         :param task: A TaskManager instance.
@@ -2062,7 +2154,7 @@ class NetworkInterface(BaseInterface):
         :raises: MissingParameterValue, if some parameters are missing.
         """
 
-    def need_power_on(self, task: TaskManager):
+    def need_power_on(self, task: TaskManager) -> bool:
         """Check if node must be powered on before applying network changes
 
         :param task: A TaskManager instance.
@@ -2070,7 +2162,7 @@ class NetworkInterface(BaseInterface):
         """
         return False
 
-    def get_node_network_data(self, task: TaskManager):
+    def get_node_network_data(self, task: TaskManager) -> dict[str, Any]:
         """Return network configuration for node NICs.
 
         Gather L2 and L3 network settings from ironic port/portgroups
@@ -2090,7 +2182,7 @@ class NetworkInterface(BaseInterface):
         """
         return task.node.network_data or {}
 
-    def add_servicing_network(self, task: TaskManager):
+    def add_servicing_network(self, task: TaskManager) -> dict[str, str]:
         """Add the servicing network to the node.
 
         :param task: A TaskManager instance.
@@ -2101,7 +2193,7 @@ class NetworkInterface(BaseInterface):
         """
         return {}
 
-    def remove_servicing_network(self, task: TaskManager):
+    def remove_servicing_network(self, task: TaskManager) -> None:
         """Removes the servicing network from a node.
 
         :param task: A TaskManager instance.
@@ -2119,7 +2211,7 @@ class StorageInterface(BaseInterface):
     interface_type = 'storage'
 
     @abc.abstractmethod
-    def attach_volumes(self, task: TaskManager):
+    def attach_volumes(self, task: TaskManager) -> None:
         """Informs the storage subsystem to attach all volumes for the node.
 
         :param task: A TaskManager instance.
@@ -2128,7 +2220,7 @@ class StorageInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def detach_volumes(self, task: TaskManager):
+    def detach_volumes(self, task: TaskManager) -> None:
         """Informs the storage subsystem to detach all volumes for the node.
 
         :param task: A TaskManager instance.
@@ -2137,7 +2229,7 @@ class StorageInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def should_write_image(self, task: TaskManager):
+    def should_write_image(self, task: TaskManager) -> bool:
         """Determines if deploy should perform the image write-out.
 
         :param task: A TaskManager instance.
@@ -2167,7 +2259,11 @@ class FirmwareInterface(BaseInterface):
     interface_type = 'firmware'
 
     @abc.abstractmethod
-    def update(self, task: TaskManager, settings):
+    def update(
+        self,
+        task: TaskManager,
+        settings: list[dict[str, str]],
+    ) -> str | None:
         """Update the Firmware on the given using the settings for components.
 
         :param task: a TaskManager instance.
@@ -2185,7 +2281,7 @@ class FirmwareInterface(BaseInterface):
         ...
 
     @abc.abstractmethod
-    def cache_firmware_components(self, task: TaskManager):
+    def cache_firmware_components(self, task: TaskManager) -> None:
         """Store or update Firmware Components on the given node.
 
         This method stores Firmware Components to the firmware_information
@@ -2199,7 +2295,7 @@ class FirmwareInterface(BaseInterface):
         ...
 
 
-def _validate_argsinfo(argsinfo: dict[str, ArgInfo] | None):
+def _validate_argsinfo(argsinfo: dict[str, ArgInfo] | None) -> None:
     """Validate args info.
 
     This method validates args info, so that the values are the expected
@@ -2253,10 +2349,15 @@ def _validate_argsinfo(argsinfo: dict[str, ArgInfo] | None):
                 {'arg': arg})
 
 
-def clean_step(priority: int,
-               abortable: bool = False,
-               argsinfo: dict[str, ArgInfo] | None = None,
-               requires_ramdisk: bool = True):
+T = TypeVar('T')
+
+
+def clean_step(
+    priority: int,
+    abortable: bool = False,
+    argsinfo: dict[str, ArgInfo] | None = None,
+    requires_ramdisk: bool = True,
+) -> Callable[[T], T]:
     """Decorator for cleaning steps.
 
     Cleaning steps may be used in manual or automated cleaning.
@@ -2337,9 +2438,11 @@ def clean_step(priority: int,
     return decorator
 
 
-def deploy_step(priority: int,
-                abortable: bool = True,
-                argsinfo: dict[str, ArgInfo] | None = None):
+def deploy_step(
+    priority: int,
+    abortable: bool = True,
+    argsinfo: dict[str, ArgInfo] | None = None,
+) -> Callable[[T], T]:
     """Decorator for deployment steps.
 
     Only steps with priorities greater than 0 are used.
@@ -2408,7 +2511,7 @@ def deploy_step(priority: int,
     return decorator
 
 
-def verify_step(priority: int):
+def verify_step(priority: int) -> Callable[[T], T]:
     """Decorator for verify steps.
 
     Only steps with priorities greater than 0 are used. These steps are
@@ -2449,10 +2552,12 @@ def verify_step(priority: int):
     return decorator
 
 
-def service_step(priority: int | None = None,
-                 abortable: bool = False,
-                 argsinfo: dict[str, ArgInfo] | None = None,
-                 requires_ramdisk: bool = True):
+def service_step(
+    priority: int | None = None,
+    abortable: bool = False,
+    argsinfo: dict[str, ArgInfo] | None = None,
+    requires_ramdisk: bool = True,
+) -> Callable[[T], T]:
     """Decorator for service steps.
 
     Service steps may be used in performing service upon a node.
