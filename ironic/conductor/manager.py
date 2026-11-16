@@ -3672,8 +3672,7 @@ class ConductorManager(base_manager.BaseConductorManager):
                                    exception.PortgroupPhysnetInconsistent,
                                    exception.VifInvalidForAttach,
                                    exception.InvalidParameterValue,
-                                   exception.TBNNoTraitsApplicableToNode,
-                                   exception.TBNNoPortMatchesFound)
+                                   exception.TBNNoTraitsApplicableToNode)
     def vif_attach(self, context, node_id, vif_info):
         """Attach a VIF to a node
 

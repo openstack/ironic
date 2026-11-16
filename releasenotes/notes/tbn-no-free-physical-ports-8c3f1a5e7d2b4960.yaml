@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    A VIF attach request for which Trait Based Networking finds no matching
+    port or portgroup now fails with ``NoFreePhysicalPorts``, the same error
+    as when Trait Based Networking is not enabled. The
+    ``TBNNoPortMatchesFound`` exception has been removed.

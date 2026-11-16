@@ -711,8 +711,14 @@ class NeutronVIFPortIDMixin(VIFPortIDMixin):
 
             if len(actions) == 0 or plan.all_no_match(actions):
                 if CONF.conductor.trait_based_networking_raise_when_no_match:
-                    raise exception.TBNNoPortMatchesFound(
-                        node=task.node.uuid, vif_id=vif_info['id'])
+                    LOG.warning('No Trait Based Networking trait matched a '
+                                'port or portgroup of node %(node)s to '
+                                'attach VIF %(vif)s to.',
+                                {'node': task.node.uuid,
+                                 'vif': vif_info['id']})
+                    # NOTE: The same error as when Trait Based Networking
+                    # is not enabled and no port or portgroup is free.
+                    raise exception.NoFreePhysicalPorts(vif=vif_info['id'])
                 else:
                     LOG.warning(('_vif_attach_tbn: No trait generated '
                                  'networking actions to apply or ports to '
