@@ -14,12 +14,17 @@
 #    under the License.
 
 import abc
+from collections.abc import Callable
 import functools
 import random
 import time
+from typing import ParamSpec, TypeVar
 
 from ironic.common import exception
 from ironic.common.i18n import _
+
+P = ParamSpec('P')
+R = TypeVar('R')
 
 
 class Timer(object):
@@ -53,9 +58,9 @@ class Timer(object):
         self.name = name
         self._start = None
 
-    def __call__(self, f):
+    def __call__(self, f: Callable[P, R]) -> Callable[P, R]:
         @functools.wraps(f)
-        def wrapped(*args, **kwargs):
+        def wrapped(*args: P.args, **kwargs: P.kwargs) -> R:
             start = _time()
             result = f(*args, **kwargs)
             duration = _time() - start
@@ -269,7 +274,7 @@ class MetricLogger(object, metaclass=abc.ABCMeta):
         """
         self._timer(name, value)
 
-    def timer(self, name):
+    def timer(self, name: str) -> Timer:
         return Timer(self, name)
 
     def counter(self, name, sample_rate=None):

@@ -25,7 +25,12 @@ from ironic.common import metrics_statsd
 CONF = cfg.CONF
 
 
-def get_metrics_logger(prefix='', backend=None, host=None, delimiter='.'):
+def get_metrics_logger(
+    prefix: str = '',
+    backend: str | None = None,
+    host: str | None = None,
+    delimiter: str = '.',
+) -> metrics.MetricLogger:
     """Return a metric logger with the specified prefix.
 
     The format of the prefix is:
