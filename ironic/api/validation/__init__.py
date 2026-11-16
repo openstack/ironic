@@ -12,9 +12,10 @@
 
 """API request/response validating middleware."""
 
+from collections.abc import Callable
 import functools
 import inspect
-import typing as ty
+from typing import Any, ParamSpec, TypeVar, cast
 
 from oslo_config import cfg
 from oslo_log import log
@@ -29,13 +30,16 @@ from ironic.common.i18n import _
 CONF = cfg.CONF
 LOG = log.getLogger(__name__)
 
+P = ParamSpec('P')
+R = TypeVar('R')
+
 
 def api_version(
-    min_version: ty.Optional[int],
-    max_version: ty.Optional[int] = None,
-    message: ty.Optional[str] = None,
-    exception_class: ty.Type[webob_exc.HTTPException] = webob_exc.HTTPNotFound,
-):
+    min_version: int | None,
+    max_version: int | None = None,
+    message: str | None = None,
+    exception_class: type[webob_exc.HTTPException] = webob_exc.HTTPNotFound,
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorator for marking lower and upper bounds on API methods.
 
     :param min_version: An integer representing the minimum API version that
@@ -56,9 +60,9 @@ def api_version(
         "subclass of webob_exc.HTTPException."
     )
 
-    def add_validator(func):
+    def add_validator(func: Callable[P, R]) -> Callable[P, R]:
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
             # Version checks
             if (
                 min_version and not api.request.version.minor >= min_version
@@ -75,8 +79,9 @@ def api_version(
 
             return func(*args, **kwargs)
 
-        wrapper.min_version = min_version
-        wrapper.max_version = max_version
+        # we need to use setattr since these are dynamically set on functions
+        setattr(wrapper, 'min_version', min_version)
+        setattr(wrapper, 'max_version', max_version)
 
         return wrapper
 
@@ -91,14 +96,14 @@ class Schemas:
 
     def __init__(self) -> None:
         self._schemas: list[
-            tuple[dict[str, object], int, ty.Optional[int]]
+            tuple[dict[str, object], int, int | None]
         ] = []
 
     def add_schema(
         self,
         schema: dict[str, object],
-        min_version: ty.Optional[int],
-        max_version: ty.Optional[int],
+        min_version: int | None,
+        max_version: int | None,
     ) -> None:
         # we'd like to use bisect.insort but that doesn't accept a 'key' arg
         # until Python 3.10, so we need to sort after insertion instead :(
@@ -122,7 +127,7 @@ class Schemas:
 
             prev_max_version = max_version
 
-    def __call__(self) -> ty.Optional[dict[str, object]]:
+    def __call__(self) -> dict[str, object] | None:
         for schema, min_version, max_version in self._schemas:
             if (
                 min_version and not api.request.version.minor >= min_version
@@ -138,12 +143,12 @@ class Schemas:
 
 
 def _schema_validator(
-    schema: ty.Dict[str, ty.Any],
-    target: ty.Dict[str, ty.Any],
-    min_version: ty.Optional[int],
-    max_version: ty.Optional[int],
+    schema: dict[str, Any],
+    target: dict[str, Any],
+    min_version: int | None,
+    max_version: int | None,
     is_body: bool = True,
-):
+) -> None:
     """A helper method to execute JSON Schema Validation.
 
     This method checks the request version whether matches the specified
@@ -191,10 +196,10 @@ def _extract_parameters(function):
 
 
 def request_parameter_schema(
-    schema: ty.Dict[str, ty.Any],
-    min_version: ty.Optional[int] = None,
-    max_version: ty.Optional[int] = None,
-):
+    schema: dict[str, Any],
+    min_version: int | None = None,
+    max_version: int | None = None,
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorator for registering a request parameter schema on API methods.
 
     ``schema`` will be used for validating request parameters just before
@@ -207,9 +212,9 @@ def request_parameter_schema(
         ``schema`` applies against.
     """
 
-    def add_validator(func):
+    def add_validator(func: Callable[P, R]) -> Callable[P, R]:
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
             # we need to convert positional arguments to a dict mapping token
             # name to value so that we have a reference to compare against
             parameters = _extract_parameters(func)
@@ -237,10 +242,12 @@ def request_parameter_schema(
                 'before) the schema decorators to ensure side effects occur.'
             )
 
+        # we need to use (get|has|set)attr since these are dynamically set on
+        # functions
         if not hasattr(wrapper, 'request_parameter_schemas'):
-            wrapper.request_parameter_schemas = Schemas()
+            setattr(wrapper, 'request_parameter_schemas', Schemas())
 
-        wrapper.request_parameter_schemas.add_schema(
+        getattr(wrapper, 'request_parameter_schemas').add_schema(
             schema, min_version, max_version
         )
 
@@ -250,10 +257,10 @@ def request_parameter_schema(
 
 
 def request_query_schema(
-    schema: ty.Dict[str, ty.Any],
-    min_version: ty.Optional[int] = None,
-    max_version: ty.Optional[int] = None,
-):
+    schema: dict[str, Any],
+    min_version: int | None = None,
+    max_version: int | None = None,
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorator for registering a request query string schema on API methods.
 
     ``schema`` will be used for validating request query strings just before
@@ -266,9 +273,9 @@ def request_query_schema(
         ``schema`` applies against.
     """
 
-    def add_validator(func):
+    def add_validator(func: Callable[P, R]) -> Callable[P, R]:
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
             _schema_validator(
                 schema,
                 kwargs,
@@ -284,10 +291,12 @@ def request_query_schema(
                 'before) the schema decorators to ensure side effects occur.'
             )
 
+        # we need to use (get|has|set)attr since these are dynamically set on
+        # functions
         if not hasattr(wrapper, 'request_query_schemas'):
-            wrapper.request_query_schemas = Schemas()
+            setattr(wrapper, 'request_query_schemas', Schemas())
 
-        wrapper.request_query_schemas.add_schema(
+        getattr(wrapper, 'request_query_schemas').add_schema(
             schema, min_version, max_version
         )
 
@@ -297,10 +306,10 @@ def request_query_schema(
 
 
 def request_body_schema(
-    schema: ty.Dict[str, ty.Any],
-    min_version: ty.Optional[int] = None,
-    max_version: ty.Optional[int] = None,
-):
+    schema: dict[str, Any],
+    min_version: int | None = None,
+    max_version: int | None = None,
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorator for registering a request body schema on API methods.
 
     ``schema`` will be used for validating the request body just before the API
@@ -313,9 +322,9 @@ def request_body_schema(
         ``schema`` applies against.
     """
 
-    def add_validator(func):
+    def add_validator(func: Callable[P, R]) -> Callable[P, R]:
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
             parameters = _extract_parameters(func)
             if not parameters:
                 # TODO(stephenfin): this would be a better check if we
@@ -330,7 +339,7 @@ def request_body_schema(
             _schema_validator(
                 schema,
                 # The body argument will always be the last one
-                kwargs[parameters[-1].name],
+                cast(dict[str, Any], kwargs[parameters[-1].name]),
                 min_version,
                 max_version,
                 is_body=True,
@@ -343,10 +352,12 @@ def request_body_schema(
                 'before) the schema decorators to ensure side effects occur.'
             )
 
+        # we need to use (get|has|set)attr since these are dynamically set on
+        # functions
         if not hasattr(wrapper, 'request_body_schemas'):
-            wrapper.request_body_schemas = Schemas()
+            setattr(wrapper, 'request_body_schemas', Schemas())
 
-        wrapper.request_body_schemas.add_schema(
+        getattr(wrapper, 'request_body_schemas').add_schema(
             schema, min_version, max_version
         )
 
@@ -356,10 +367,10 @@ def request_body_schema(
 
 
 def response_body_schema(
-    schema: ty.Dict[str, ty.Any],
-    min_version: ty.Optional[int] = None,
-    max_version: ty.Optional[int] = None,
-):
+    schema: dict[str, Any],
+    min_version: int | None = None,
+    max_version: int | None = None,
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorator for registering a response body schema on API methods.
 
     ``schema`` will be used for validating the response body just after the API
@@ -372,9 +383,9 @@ def response_body_schema(
         ``schema`` applies against.
     """
 
-    def add_validator(func):
+    def add_validator(func: Callable[P, R]) -> Callable[P, R]:
         @functools.wraps(func)
-        def wrapper(*args, **kwargs):
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
             response = func(*args, **kwargs)
 
             if CONF.api.response_validation == 'ignore':
@@ -397,7 +408,7 @@ def response_body_schema(
             try:
                 _schema_validator(
                     schema,
-                    body,
+                    cast(dict[str, Any], body),
                     min_version,
                     max_version,
                     is_body=True,
@@ -416,10 +427,12 @@ def response_body_schema(
                 'before) the schema decorators to ensure side effects occur.'
             )
 
+        # we need to use (get|has|set)attr since these are dynamically set on
+        # functions
         if not hasattr(wrapper, 'response_body_schemas'):
-            wrapper.response_body_schemas = Schemas()
+            setattr(wrapper, 'response_body_schemas', Schemas())
 
-        wrapper.response_body_schemas.add_schema(
+        getattr(wrapper, 'response_body_schemas').add_schema(
             schema, min_version, max_version
         )
 
