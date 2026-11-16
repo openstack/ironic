@@ -1212,6 +1212,39 @@ class TestNeutronVifPortIDMixin(db_base.DbTestCase):
 
     @mock.patch.object(common.VIFPortIDMixin, '_save_vif_to_port_like_obj',
                        autospec=True)
+    @mock.patch.object(neutron_common, 'get_client', autospec=True)
+    def test_vif_attach_trait_based_networking_no_applicable_traits_raises(
+            self, mock_client, mock_save):
+        # The node has no traits and the default trait is disabled.
+        self.node.set_instance_info('traits', [])
+        self.node.save()
+        self.port.internal_info = {}
+        self.port.save()
+
+        contents = ("CUSTOM_TRAIT_NAME:\n"
+                    "  actions:\n"
+                    "    - action: attach_port\n"
+                    "      filter: port.vendor == 'fake_vendor'\n")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with tempfile.NamedTemporaryFile(mode='w', dir=tmpdir,
+                                             delete=False) as tmpfile:
+                tmpfile.write(contents)
+            self.config(enable_trait_based_networking=True, group='conductor')
+            self.config(trait_based_networking_config_file=tmpfile.name,
+                        group='conductor')
+            self.config(trait_based_networking_enable_default_trait=False,
+                        group='conductor')
+
+            with task_manager.acquire(self.context, self.node.id) as task:
+                self.assertRaises(exception.TBNNoTraitsApplicableToNode,
+                                  self.interface.vif_attach,
+                                  task, {'id': 'fake_vif_id'})
+
+        mock_client.assert_not_called()
+        mock_save.assert_not_called()
+
+    @mock.patch.object(common.VIFPortIDMixin, '_save_vif_to_port_like_obj',
+                       autospec=True)
     @mock.patch.object(common, 'get_free_port_like_object', autospec=True)
     @mock.patch.object(neutron_common, 'get_client', autospec=True)
     @mock.patch.object(neutron_common, 'update_port_address', autospec=True)
