@@ -1,0 +1,11 @@
+---
+fixes:
+  - |
+    The ``ansible`` deploy interface now calls the boot interface's
+    ``prepare_instance`` method in a new ``prepare_instance_boot`` deploy
+    step (priority 60), as the agent-based deploy interfaces do. Before this,
+    secure boot was never enabled for nodes requesting it via the
+    ``secure_boot:true`` capability, and the boot mode was not synchronized
+    before booting the instance. Undeploying now also calls the boot
+    interface's ``clean_up_instance`` method, so secure boot is disabled
+    again and instance boot artifacts are removed.

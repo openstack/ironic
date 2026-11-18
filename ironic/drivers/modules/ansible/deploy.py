@@ -650,6 +650,7 @@ class AnsibleDeploy(agent_base.HeartbeatMixin,
     def clean_up(self, task):
         """Clean up the deployment environment for this node."""
         task.driver.boot.clean_up_ramdisk(task)
+        task.driver.boot.clean_up_instance(task)
         provider = dhcp_factory.DHCPFactory()
         provider.clean_dhcp(task)
         _clean_up_configdrive(task.node)
@@ -764,7 +765,24 @@ class AnsibleDeploy(agent_base.HeartbeatMixin,
         node_address = _get_node_ip(task)
         self._ansible_deploy(task, node_address)
         LOG.info('Ansible complete deploy on node %s', task.node.uuid)
+        # NOTE: boot.prepare_instance() in prepare_instance_boot sets it too,
+        # but skips it for Lenovo UEFI nodes (LP#2053064), relying on an
+        # NVRAM boot entry. Ansible playbooks do not necessarily create one
+        # (e.g. grub-install --removable), so set the disk boot device here.
         manager_utils.node_set_boot_device(task, 'disk', persistent=True)
+
+    @METRICS.timer('AnsibleDeploy.prepare_instance_boot')
+    @base.deploy_step(priority=60)
+    @task_manager.require_exclusive_lock
+    def prepare_instance_boot(self, task):
+        """Prepare instance for booting.
+
+        Delegates to the boot interface, which syncs the boot mode,
+        configures secure boot if requested and sets the boot device.
+
+        :param task: a TaskManager instance.
+        """
+        task.driver.boot.prepare_instance(task)
 
     @METRICS.timer('AnsibleDeploy.tear_down_agent')
     @base.deploy_step(priority=40)

@@ -1007,12 +1007,16 @@ class TestAnsibleDeploy(AnsibleDeployTestCaseBase):
         self.assertEqual('test', self.node.instance_info['test'])
 
     @mock.patch.object(ansible_deploy, '_clean_up_configdrive', autospec=True)
+    @mock.patch.object(pxe.PXEBoot, 'clean_up_instance', autospec=True)
     @mock.patch.object(pxe.PXEBoot, 'clean_up_ramdisk', autospec=True)
-    def test_clean_up(self, pxe_clean_up_mock, clean_cfgdrive_mock):
+    def test_clean_up(self, pxe_clean_up_mock, pxe_clean_up_instance_mock,
+                      clean_cfgdrive_mock):
         with task_manager.acquire(
                 self.context, self.node['uuid'], shared=False) as task:
             self.driver.clean_up(task)
             pxe_clean_up_mock.assert_called_once_with(task.driver.boot, task)
+            pxe_clean_up_instance_mock.assert_called_once_with(
+                task.driver.boot, task)
             clean_cfgdrive_mock.assert_called_once_with(task.node)
 
     @mock.patch.object(ansible_deploy, '_get_clean_steps', autospec=True)
@@ -1296,6 +1300,26 @@ class TestAnsibleDeploy(AnsibleDeployTestCaseBase):
                                                      persistent=True)
             self.assertEqual(states.ACTIVE, task.node.target_provision_state)
             self.assertEqual(states.DEPLOYING, task.node.provision_state)
+
+    @mock.patch.object(pxe.PXEBoot, 'prepare_instance', autospec=True)
+    def test_prepare_instance_boot(self, prepare_instance_mock):
+        self.node.provision_state = states.DEPLOYING
+        self.node.target_provision_state = states.ACTIVE
+        self.node.save()
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            result = self.driver.prepare_instance_boot(task)
+            self.assertIsNone(result)
+            prepare_instance_mock.assert_called_once_with(task.driver.boot,
+                                                          task)
+
+    def test_deploy_steps(self):
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            steps = {s['step']: s['priority']
+                     for s in self.driver.get_deploy_steps(task)}
+        self.assertEqual(60, steps['prepare_instance_boot'])
+        self.assertLess(steps['prepare_instance_boot'], steps['write_image'])
+        self.assertGreater(steps['prepare_instance_boot'],
+                           steps['tear_down_agent'])
 
     @mock.patch.object(flat_network.FlatNetwork, 'add_provisioning_network',
                        autospec=True)
