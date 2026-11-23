@@ -657,7 +657,6 @@ class RedfishManagement(base.ManagementInterface):
                     microsecond=0).isoformat()
             LOG.debug("Setting BMC clock to %s (offset: %s)",
                       target_datetime, datetime_local_offset)
-            manager._conn.timeout = 30
             manager.set_datetime(
                 target_datetime,
                 datetime_local_offset
