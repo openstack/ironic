@@ -30,10 +30,12 @@ class GenericSwitchDriverTestCase(base.TestCase):
         # Dictionary to hold configured switches
         self.mock_devices = {}
 
-        # Patch devices.get_devices to return our mock devices
         self.mock_get_devices = mock.patch.object(  # noqa: H210
-            gs.devices, 'get_devices',
-            return_value=self.mock_devices).start()
+            gs.ngs_config, 'get_devices',
+            side_effect=lambda: dict.fromkeys(self.mock_devices, {})).start()
+        self.mock_device_manager = mock.patch.object(  # noqa: H210
+            gs.devices, 'device_manager',
+            side_effect=lambda config, name: self.mock_devices[name]).start()
 
         # Patch device_utils.get_switch_device to look up switches
         self.mock_get_switch_device = mock.patch.object(  # noqa: H210
@@ -91,6 +93,29 @@ class GenericSwitchDriverTestCase(base.TestCase):
         self.assertEqual(2, len(driver._devices))
         self.assertIn('switch1', driver._devices)
         self.assertIn('switch2', driver._devices)
+
+    def test_initialize_skips_unloadable_device(self):
+        good_device = self._create_switch_mock(device_name='good-switch')
+        self.mock_device_manager.side_effect = [
+            gs.ngs_exceptions.GenericSwitchEntrypointLoadError(
+                ep='generic_switch.devices.typo', err='Unknown device type'),
+            good_device,
+        ]
+        configs = {
+            'bad-switch': {'device_type': 'typo'},
+            'good-switch': {'device_type': 'netmiko_cisco_ios'},
+        }
+
+        self.mock_get_devices.side_effect = None
+        self.mock_get_devices.return_value = configs
+        with mock.patch.object(gs.LOG, 'warning', autospec=True) as warn:
+            driver = gs.GenericSwitchDriver()
+
+        self.assertEqual({'good-switch': good_device}, driver._devices)
+        warn.assert_called_once_with(
+            "Skipping switch '%s': could not load device type '%s'",
+            'bad-switch', 'typo',
+        )
 
     def test_update_port_access_mode(self):
         """Test updating port in access mode."""

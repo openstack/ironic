@@ -135,35 +135,33 @@ class NetworkingDriverAdapter:
                     "No user defined switch sections found in %s",
                     CONF.ironic_networking.switch_config_file,
                 )
-                return 0
 
             # Generate driver-specific configs
             translations = {}
             for switch_name, config in switch_sections.items():
-                # Validate configuration before processing
-                self._validate_switch_config(switch_name, config)
+                try:
+                    self._validate_switch_config(switch_name, config)
+                    driver_type = config["driver_type"]
+                    translator = self.driver_translators.get(driver_type)
+                    if translator is None:
+                        LOG.warning(
+                            "Skipping switch '%s': no translator registered "
+                            "for driver type '%s'", switch_name, driver_type,
+                        )
+                        continue
 
-                driver_type = config["driver_type"]
-                LOG.debug(
-                    "Translating switch %s with driver type %s",
-                    switch_name,
-                    driver_type,
-                )
-                if driver_type in self.driver_translators:
-                    translator = self.driver_translators[driver_type]
-                else:
-                    error_msg = (_("No driver translator registered for "
-                                   "switch: %(switch_name)s, with driver "
-                                   "type: %(driver_type)s") %
-                                 {'switch_name': switch_name,
-                                  'driver_type': driver_type})
-                    raise exception.ConfigInvalid(error_msg=error_msg)
+                    translation = translator.translate_config(
+                        switch_name, config)
+                except (exception.NetworkError, exception.ConfigInvalid,
+                        exception.InvalidParameterValue) as exc:
+                    LOG.warning("Skipping switch '%s': %s", switch_name, exc)
+                    continue
 
-                translation = translator.translate_config(switch_name, config)
                 if translation:
                     translations.update(translation)
 
-            if translations:
+            # An empty result must also replace previously generated entries.
+            if translations or os.path.exists(output_file):
                 self._write_config_file(output_file, translations)
                 CONF.reload_config_files()
 
@@ -190,6 +188,7 @@ class NetworkingDriverAdapter:
         - [switch:switch_name]
 
         :returns: Dictionary of section_name -> config_dict
+        :raises: NetworkError if the file has invalid syntax
         """
         switch_sections = {}
 
@@ -197,9 +196,13 @@ class NetworkingDriverAdapter:
         parser = cfg.ConfigParser(config_file, sections)
         try:
             parser.parse()
-        except Exception as e:
-            LOG.warning("Failed to parse config file %s: %s", config_file, e)
-            return {}
+        except cfg.ParseError as exc:
+            # The offending line can contain switch credentials.
+            raise exception.NetworkError(
+                _("Failed to parse switch configuration file %(file)s at "
+                  "line %(line)s: %(reason)s")
+                % {'file': config_file, 'line': exc.lineno, 'reason': exc.msg}
+            ) from None
 
         for section_name, section_config in sections.items():
             if section_name.startswith("switch:"):

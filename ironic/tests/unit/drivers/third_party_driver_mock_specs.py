@@ -25,6 +25,7 @@ REDFISH_SPEC = (
 NETWORKING_GENERIC_SWITCH_SPEC = (
     'devices',
     'config',
+    'exceptions',
 )
 NETWORKING_GENERIC_SWITCH_DEVICES_SPEC = (
     'DEVICES',
