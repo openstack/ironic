@@ -1256,6 +1256,56 @@ class TestPatch(test_api_base.BaseApiTest):
         mock_upgpn.assert_called_once_with(
             mock.ANY, mock.ANY, mock.ANY, 'test', 'test-topic')
 
+    @mock.patch.object(rpcapi.ConductorAPI,
+                       'update_portgroup_physical_network', autospec=True)
+    def test_update_portgroup_physical_network_not_first_op(self, mock_upgpn,
+                                                            mock_upd):
+        mock_upd.return_value = self.portgroup
+        response = self.patch_json('/portgroups/%s' % self.portgroup.uuid,
+                                   [{'path': '/extra/foo',
+                                     'op': 'add',
+                                     'value': 'bar'},
+                                    {'path': '/physical_network',
+                                     'op': 'replace',
+                                     'value': 'test'}],
+                                   headers=self.headers)
+        self.assertEqual('application/json', response.content_type)
+        self.assertEqual(http_client.OK, response.status_code)
+        mock_upgpn.assert_called_once_with(
+            mock.ANY, mock.ANY, mock.ANY, 'test', 'test-topic')
+
+    @mock.patch.object(rpcapi.ConductorAPI,
+                       'update_portgroup_physical_network', autospec=True)
+    def test_update_portgroup_physical_network_last_value_wins(
+            self, mock_upgpn, mock_upd):
+        mock_upd.return_value = self.portgroup
+        response = self.patch_json('/portgroups/%s' % self.portgroup.uuid,
+                                   [{'path': '/physical_network',
+                                     'op': 'replace',
+                                     'value': 'first'},
+                                    {'path': '/physical_network',
+                                     'op': 'replace',
+                                     'value': 'second'}],
+                                   headers=self.headers)
+        self.assertEqual(http_client.OK, response.status_code)
+        mock_upgpn.assert_called_once_with(
+            mock.ANY, mock.ANY, mock.ANY, 'second', 'test-topic')
+
+    @mock.patch.object(rpcapi.ConductorAPI,
+                       'update_portgroup_physical_network', autospec=True)
+    def test_remove_portgroup_physical_network(self, mock_upgpn, mock_upd):
+        self.portgroup.physical_network = 'physnet1'
+        self.portgroup.save()
+        mock_upd.return_value = self.portgroup
+        response = self.patch_json('/portgroups/%s' % self.portgroup.uuid,
+                                   [{'path': '/physical_network',
+                                     'op': 'remove'}],
+                                   headers=self.headers)
+        self.assertEqual('application/json', response.content_type)
+        self.assertEqual(http_client.OK, response.status_code)
+        mock_upgpn.assert_called_once_with(
+            mock.ANY, mock.ANY, mock.ANY, None, 'test-topic')
+
     def test_remove_mode_not_allowed(self, mock_upd):
         mock_upd.return_value = self.portgroup
         response = self.patch_json('/portgroups/%s' % self.portgroup.uuid,
