@@ -1,0 +1,10 @@
+---
+fixes:
+  - |
+    Creating a port via ``POST /v1/ports`` in a portgroup that belongs to a
+    different node now fails with the error message
+    ``Invalid portgroup <ident>.``, the same as updating a port via
+    ``PATCH /v1/ports/{port_id}``, instead of ``Port can not be added to a
+    portgroup belonging to a different node.``. The request is still
+    rejected with HTTP 400 (Bad Request). See `bug 2173778
+    <https://bugs.launchpad.net/ironic/+bug/2173778>`_ for details.
