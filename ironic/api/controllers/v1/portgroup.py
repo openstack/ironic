@@ -593,8 +593,9 @@ class PortgroupsController(pecan.rest.RestController):
                 context, rpc_portgroup, topic)
 
             if api_utils.is_path_updated(patch, '/physical_network'):
-                new_physical_network = \
-                    api_utils.get_patch_values(patch, '/physical_network')[0]
+                # Use the value after the whole patch has been applied, which
+                # handles 'remove' (None) and repeated operations on the path.
+                new_physical_network = portgroup_dict.get('physical_network')
                 api.request.rpcapi.update_portgroup_physical_network(
                     context, rpc_portgroup, new_physical_network, topic)
 

@@ -1,0 +1,14 @@
+---
+fixes:
+  - |
+    Fixes an issue where the API only inspected the first operation of a
+    JSON PATCH request when deciding whether certain fields were being
+    changed. As a result, a port's ``portgroup_uuid`` change could be
+    silently ignored, and ``physical_network`` and ``mode``/``properties``
+    checks on ports and portgroups could be skipped, whenever the relevant
+    operation was not the first one in the request.
+  - |
+    Fixes an internal server error when removing ``physical_network`` from a
+    portgroup with ``PATCH /v1/portgroups/{portgroup_id}``. The portgroup's
+    physical network is now updated using the value that results from
+    applying the whole patch.
