@@ -940,6 +940,35 @@ class ContinueCleaningTest(AgentDeployMixinBaseTest):
             self.assertEqual(states.AVAILABLE,
                              task.node.target_provision_state)
 
+    @mock.patch.object(agent_base, 'LOG', autospec=True)
+    @mock.patch.object(cleaning, 'continue_node_clean', autospec=True)
+    @mock.patch.object(agent_client.AgentClient, 'get_commands_status',
+                       autospec=True)
+    def test_continue_cleaning_logs_hide_args(self, status_mock, clean_mock,
+                                              log_mock):
+        self.node.clean_step = {
+            'priority': 10,
+            'interface': 'deploy',
+            'step': 'erase_devices',
+            'reboot_requested': False,
+            'args': {'password': 'secret'},
+        }
+        self.node.save()
+        status_mock.return_value = [{
+            'command_status': 'SUCCEEDED',
+            'command_name': 'execute_clean_step',
+            'command_result': {
+                'clean_step': self.node.clean_step
+            }
+        }]
+        with task_manager.acquire(self.context, self.node['uuid'],
+                                  shared=False) as task:
+            self.deploy.continue_cleaning(task)
+            clean_mock.assert_called_once_with(task)
+        self.assertTrue(log_mock.debug.called)
+        for call in log_mock.method_calls:
+            self.assertNotIn('secret', str(call))
+
     @mock.patch.object(cleaning, 'continue_node_clean', autospec=True)
     @mock.patch.object(agent_client.AgentClient, 'get_commands_status',
                        autospec=True)
