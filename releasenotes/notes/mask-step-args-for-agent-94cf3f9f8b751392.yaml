@@ -1,0 +1,7 @@
+---
+security:
+  - |
+    Step arguments are now masked in the copy of the node that is sent to
+    the agent with each command. The agent is still given the arguments of
+    the step it runs, with the step itself. This is a preventive change: no
+    existing step accepts a secret argument, but future steps may.

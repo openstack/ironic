@@ -62,6 +62,32 @@ class TestNodeObject(db_base.DbTestCase, obj_utils.SchemasTestMixIn):
         # Ensure the node can be serialised.
         jsonutils.dumps(d)
 
+    def test_as_dict_secure_masks_steps(self):
+        step = {'interface': 'management', 'step': 'set_credentials',
+                'args': {'password': 'secret', 'name': 'admin'}}
+        self.node.clean_step = step
+        self.node.deploy_step = step
+        self.node.service_step = step
+        self.node.driver_internal_info = {
+            'clean_steps': [step],
+            'agent_cached_clean_steps': {'management': [step]}}
+        d = self.node.as_dict(secure=True)
+        masked = {'password': '******', 'name': 'admin'}
+        for key in ('clean_step', 'deploy_step', 'service_step'):
+            self.assertEqual(masked, d[key]['args'])
+        dii = d['driver_internal_info']
+        self.assertEqual(masked, dii['clean_steps'][0]['args'])
+        self.assertEqual(
+            masked, dii['agent_cached_clean_steps']['management'][0]['args'])
+        # The node itself is left alone.
+        self.assertEqual('secret', self.node.clean_step['args']['password'])
+        self.assertEqual(
+            'secret',
+            self.node.driver_internal_info['clean_steps'][0]['args'][
+                'password'])
+        # Ensure the node can be serialised.
+        jsonutils.dumps(d)
+
     def test_as_dict_secure_configdrive_as_dict(self):
         self.node.driver_info['ipmi_password'] = 'fake'
         self.node.instance_info['configdrive'] = {'user_data': 'data'}
