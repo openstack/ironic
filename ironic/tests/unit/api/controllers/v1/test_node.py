@@ -29,6 +29,7 @@ from oslo_utils import timeutils
 from oslo_utils import uuidutils
 from testtools import matchers
 
+from ironic import api
 from ironic.api.controllers import base as api_base
 from ironic.api.controllers import v1 as api_v1
 from ironic.api.controllers.v1 import node as api_node
@@ -1046,29 +1047,31 @@ class TestListNodes(test_api_base.BaseApiTest):
         self._assert_step_args(
             response, {'password': 'secret', 'name': 'admin'})
 
-    def test__sanitize_node_steps_does_not_modify_original(self):
+    @mock.patch.object(api, 'request', spec_set=['version'])
+    def test_node_sanitize_masks_steps_without_modifying_original(
+            self, mock_request):
+        mock_request.version.minor = api_v1.max_version().minor
         step = {'interface': 'management', 'step': 'set_credentials',
                 'args': {'password': 'secret'}}
-        clean_steps = [step]
-        cached = {'management': [step]}
-        dii = {'clean_steps': clean_steps,
-               'agent_cached_clean_steps': cached}
+        dii = {'clean_steps': [step],
+               'agent_cached_clean_steps': {'management': [step]}}
         node = {'clean_step': step, 'driver_internal_info': dii}
-        api_node._sanitize_node_steps(node)
+        api_node.node_sanitize(node, None, cdict={'roles': []},
+                               show_driver_secrets=False,
+                               show_instance_secrets=False,
+                               evaluate_additional_policies=False)
+        masked_dii = node['driver_internal_info']
         self.assertEqual('******', node['clean_step']['args']['password'])
-        self.assertEqual('******', dii['clean_steps'][0]['args']['password'])
+        self.assertEqual('******',
+                         masked_dii['clean_steps'][0]['args']['password'])
         self.assertEqual(
             '******',
-            dii['agent_cached_clean_steps']['management'][0]['args'][
+            masked_dii['agent_cached_clean_steps']['management'][0]['args'][
                 'password'])
-        # The step lists and dicts shared with the node object are
-        # replaced with copies rather than masked in place.
-        self.assertIsNot(clean_steps, dii['clean_steps'])
-        self.assertIsNot(cached, dii['agent_cached_clean_steps'])
+        # The dicts shared with the node object are left alone.
         self.assertEqual('secret', step['args']['password'])
-        self.assertEqual('secret', clean_steps[0]['args']['password'])
-        self.assertEqual('secret',
-                         cached['management'][0]['args']['password'])
+        self.assertIs(step, dii['clean_steps'][0])
+        self.assertIs(step, dii['agent_cached_clean_steps']['management'][0])
 
     def test_get_disable_power_off_fields(self):
         node = obj_utils.create_test_node(self.context,

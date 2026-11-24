@@ -208,8 +208,6 @@ class Node(base.IronicObject, object_base.VersionedObjectDictCompat):
             # The agent is handed the arguments of the step it runs with
             # the step itself, so the copies of the steps in the node can
             # be masked.
-            notification.mask_internal_info_steps(
-                d['driver_internal_info'], "******")
             for key in ('clean_step', 'deploy_step', 'service_step'):
                 if d.get(key):
                     d[key] = strutils.mask_dict_password(d[key], "******")
