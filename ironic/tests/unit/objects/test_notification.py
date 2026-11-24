@@ -340,6 +340,26 @@ class TestNotificationBase(test_base.TestCase):
                          payload.driver_internal_info)
         self.assertEqual(test_obj.some_dict, payload.some_dict)
 
+    def test_mask_internal_info_steps(self):
+        step = {'step': 'set_credentials', 'args': {'password': 'secret'}}
+        steps = [step]
+        cached = {'management': [step]}
+        internal_info = {'deploy_steps': steps,
+                         'agent_cached_deploy_steps': cached,
+                         'service_steps': None}
+        notification.mask_internal_info_steps(internal_info, '******')
+        self.assertEqual(
+            '******', internal_info['deploy_steps'][0]['args']['password'])
+        self.assertEqual(
+            '******',
+            internal_info['agent_cached_deploy_steps']['management'][0][
+                'args']['password'])
+        self.assertIsNone(internal_info['service_steps'])
+        # The lists shared with the node are replaced, not changed.
+        self.assertEqual('secret', step['args']['password'])
+        self.assertIs(step, steps[0])
+        self.assertIs(step, cached['management'][0])
+
     def test_mask_secrets_has_secrets(self):
         instance_info = {'configdrive': 'somestuffhere',
                          'image_url': 'http://image_to_fetch'}
