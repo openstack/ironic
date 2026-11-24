@@ -110,9 +110,16 @@ GPUs are not counted.
     of the first one."
     "``frequency``", "string", "Maximum frequency of the CPU in MHz, e.g.
     ``3700.0000``."
-    "``count``", "integer", "Total number of logical CPUs (hardware threads)
-    across all sockets, e.g. ``32`` for one 16 core processor with two
-    threads per core."
+    "``count``", "integer", "**Deprecated**, use ``thread_count`` instead.
+    Total number of logical CPUs (hardware threads) across all sockets.
+    ``0`` if the number could not be determined."
+    "``core_count``", "integer", "Optional total number of physical cores
+    across all sockets, e.g. ``16`` for one 16 core processor. Missing if
+    the number could not be determined."
+    "``thread_count``", "integer", "Optional total number of logical CPUs
+    (hardware threads) across all sockets, e.g. ``32`` for one 16 core
+    processor with two threads per core. Missing if the number could not
+    be determined; unlike ``count``, it never defaults to ``0``."
     "``architecture``", "string", "CPU architecture using the names reported
     by ``uname -m``, e.g. ``x86_64`` or ``aarch64``. An empty string if the
     architecture could not be determined."
@@ -120,7 +127,8 @@ GPUs are not counted.
     Linux kernel in ``/proc/cpuinfo``, e.g. ``[""fpu"", ""vme"", ""sse4_2""]``.
     Used by the ``cpu-capabilities`` hook. Out-of-band inspection interfaces
     such as *redfish* are generally unable to provide this field."
-    "``socket_count``", "integer", "Number of populated CPU sockets."
+    "``socket_count``", "integer", "Optional number of populated CPU
+    sockets. Missing if the number could not be determined."
 
 .. _plugin-data:
 
