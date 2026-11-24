@@ -763,7 +763,8 @@ class OciClientRequestTestCase(base.TestCase):
         response = mock.Mock()
         response.status_code = 401
         response.json.return_value = {'token': 'me0w'}
-        response.headers = {'www-authenticate': 'bearer realm="foo"'}
+        response.headers = {
+            'www-authenticate': 'bearer realm="https://localhost/auth"'}
         response2 = mock.Mock()
         response2.status_code = 200
         response2.json.return_value = {'token': 'me0w'}
@@ -774,12 +775,45 @@ class OciClientRequestTestCase(base.TestCase):
             password='bar')
         get_mock.assert_has_calls([
             mock.call(mock.ANY, 'https://localhost/v2/', timeout=60),
-            mock.call(mock.ANY, 'foo',
+            mock.call(mock.ANY, 'https://localhost/auth',
                       params={'scope': 'repository:foo/bar:pull'},
                       auth=mock.ANY, timeout=60)])
         self.assertIsNotNone(self.client._cached_auth)
         self.assertEqual('bearer me0w',
                          self.client.session.headers['Authorization'])
+
+    def test_authenticate_401_bearer_no_realm(self, get_mock):
+        """A bearer challenge with no realm fails with a clear error."""
+        response = mock.Mock()
+        response.status_code = 401
+        response.headers = {'www-authenticate': 'bearer service="foo"'}
+        get_mock.return_value = response
+        self.assertRaisesRegex(
+            AttributeError,
+            'without a realm',
+            self.client.authenticate,
+            'oci://localhost/foo/bar:meow',
+            username='foo',
+            password='bar')
+        get_mock.assert_has_calls([
+            mock.call(mock.ANY, 'https://localhost/v2/', timeout=60)])
+
+    def test_authenticate_401_bearer_realm_not_absolute_url(self, get_mock):
+        """A realm conveyed without a scheme fails with a clear error."""
+        response = mock.Mock()
+        response.status_code = 401
+        response.headers = {
+            'www-authenticate': 'bearer realm="localhost/auth"'}
+        get_mock.return_value = response
+        self.assertRaisesRegex(
+            AttributeError,
+            'not an absolute URL',
+            self.client.authenticate,
+            'oci://localhost/foo/bar:meow',
+            username='foo',
+            password='bar')
+        get_mock.assert_has_calls([
+            mock.call(mock.ANY, 'https://localhost/v2/', timeout=60)])
 
     def test_authenticate_401_basic_auth_no_username(self, get_mock):
         self.assertIsNone(self.client._cached_auth)
@@ -830,7 +864,7 @@ class OciClientRequestTestCase(base.TestCase):
         response = mock.Mock()
         response.status_code = 401
         response.headers = {
-            'www-authenticate': 'bearer realm="https://foo/bar"'}
+            'www-authenticate': 'bearer realm="https://localhost/bar"'}
         response2 = mock.Mock()
         response2.status_code = 200
         response2.json.return_value = {'token': 'me0w'}
@@ -841,13 +875,97 @@ class OciClientRequestTestCase(base.TestCase):
             password=None)
         get_mock.assert_has_calls([
             mock.call(mock.ANY, 'https://localhost/v2/', timeout=60),
-            mock.call(mock.ANY, 'https://foo/bar',
+            mock.call(mock.ANY, 'https://localhost/bar',
                       params={'scope': 'repository:foo/bar:pull'},
                       auth=mock.ANY, timeout=60)])
         self.assertIsNotNone(self.client._cached_auth)
         self.assertEqual('bearer me0w',
                          self.client.session.headers['Authorization'])
-        token_mock.assert_called_once_with('foo')
+        token_mock.assert_called_once_with('localhost')
+
+    @mock.patch.object(oci_registry.RegistrySessionHelper,
+                       'get_token_from_config',
+                       autospec=True)
+    def test_authenticate_401_bearer_realm_host_mismatch(self, token_mock,
+                                                         get_mock):
+        """A realm pointing away from the image host fails authentication."""
+        self.assertIsNone(self.client._cached_auth)
+        self.assertIsNone(self.client.session.headers.get('Authorization'))
+        response = mock.Mock()
+        response.status_code = 401
+        response.headers = {
+            'www-authenticate': 'bearer realm="https://meow.bar/token"'}
+        get_mock.return_value = response
+        exc = self.assertRaises(
+            exception.ImageAuthenticationRealmHostMismatch,
+            self.client.authenticate,
+            'oci://foo.bar/foo/bar:meow',
+            username=None,
+            password=None)
+        self.assertIn('meow.bar', str(exc))
+        self.assertIn('foo.bar', str(exc))
+        # Only the initial unauthenticated request was made; no
+        # credential material was conveyed to the realm host.
+        get_mock.assert_called_once_with(
+            mock.ANY, 'https://foo.bar/v2/', timeout=60)
+        token_mock.assert_not_called()
+        self.assertIsNone(self.client._cached_auth)
+        self.assertIsNone(self.client.session.headers.get('Authorization'))
+
+    @mock.patch.object(oci_registry.RegistrySessionHelper,
+                       'get_token_from_config',
+                       autospec=True)
+    def test_authenticate_401_bearer_trusted_registry(self, token_mock,
+                                                      get_mock):
+        """A trusted image source host has its challenge accepted."""
+        CONF.set_override('secure_cdn_registries', ['docker.io'],
+                          group='oci')
+        token_mock.return_value = 'localtoken'
+        response = mock.Mock()
+        response.status_code = 401
+        response.headers = {
+            'www-authenticate': (
+                'bearer realm="https://auth.docker.io/token", '
+                'service="registry.docker.io"')}
+        response2 = mock.Mock()
+        response2.status_code = 200
+        response2.json.return_value = {'token': 'me0w'}
+        get_mock.side_effect = iter([response, response2])
+        self.client.authenticate(
+            'oci://registry-1.docker.io/foo/bar:meow',
+            username=None,
+            password=None)
+        get_mock.assert_has_calls([
+            mock.call(mock.ANY, 'https://registry-1.docker.io/v2/',
+                      timeout=60),
+            mock.call(mock.ANY, 'https://auth.docker.io/token',
+                      params={'service': 'registry.docker.io',
+                              'scope': 'repository:foo/bar:pull'},
+                      auth=mock.ANY, timeout=60)])
+        self.assertIsNotNone(self.client._cached_auth)
+        self.assertEqual('bearer me0w',
+                         self.client.session.headers['Authorization'])
+        # Credentials are looked up by the image source host, not the
+        # realm host.
+        token_mock.assert_called_once_with('registry-1.docker.io')
+
+    def test_authenticate_401_bearer_service_mismatch(self, get_mock):
+        """An untrusted registry must convey a matching service."""
+        response = mock.Mock()
+        response.status_code = 401
+        response.headers = {
+            'www-authenticate': (
+                'bearer realm="https://localhost/auth", '
+                'service="harbor-registry"')}
+        get_mock.return_value = response
+        self.assertRaises(
+            exception.ImageAuthenticationServiceMismatch,
+            self.client.authenticate,
+            'oci://localhost/foo/bar:meow',
+            username='foo',
+            password='bar')
+        get_mock.assert_has_calls([
+            mock.call(mock.ANY, 'https://localhost/v2/', timeout=60)])
 
     @mock.patch.object(hashlib, 'new', autospec=True)
     def test_download_blob_from_manifest(self, mock_hash, get_mock):
@@ -1509,7 +1627,8 @@ class TestRegistrySessionHelper(base.TestCase):
         session.get.return_value = resp
         cred = base64.b64encode(b'user:pass').decode('ascii')
         token = oci_registry.RegistrySessionHelper.get_bearer_token(
-            session, password=cred, realm='https://foo')
+            session, 'oci://foo/bar:latest', password=cred,
+            realm='https://foo')
         self.assertEqual('tok', token)
         self.assertEqual(
             requests.auth.HTTPBasicAuth('user', 'pass'),
@@ -1522,11 +1641,96 @@ class TestRegistrySessionHelper(base.TestCase):
         session.get.return_value = resp
         cred = 'header.payload.signature'
         token = oci_registry.RegistrySessionHelper.get_bearer_token(
-            session, password=cred, realm='https://foo')
+            session, 'oci://foo/bar:latest', password=cred,
+            realm='https://foo')
         self.assertEqual('tok', token)
         self.assertEqual(
             requests.auth.HTTPBasicAuth('', cred),
             session.get.call_args.kwargs['auth'])
+
+    def test_get_bearer_token_realm_host_mismatch(self):
+        session = mock.Mock()
+        self.assertRaises(
+            exception.ImageAuthenticationRealmHostMismatch,
+            oci_registry.RegistrySessionHelper.get_bearer_token,
+            session,
+            'oci://foo.bar/foo/bar:meow',
+            realm='https://meow.bar/token')
+        # No request may be made to the realm host.
+        session.get.assert_not_called()
+
+    def test_get_bearer_token_realm_host_mismatch_with_credentials(self):
+        # The check runs before the credential branches, so explicit
+        # credentials are equally protected from a spoofed realm.
+        session = mock.Mock()
+        self.assertRaises(
+            exception.ImageAuthenticationRealmHostMismatch,
+            oci_registry.RegistrySessionHelper.get_bearer_token,
+            session,
+            'oci://foo.bar/foo/bar:meow',
+            username='user',
+            password='pass',
+            realm='https://meow.bar/token')
+        session.get.assert_not_called()
+
+    def test_get_bearer_token_realm_host_match(self):
+        session = mock.Mock()
+        resp = mock.Mock()
+        resp.json.return_value = {'token': 'tok'}
+        session.get.return_value = resp
+        token = oci_registry.RegistrySessionHelper.get_bearer_token(
+            session, 'oci://foo.bar/foo/bar:meow',
+            realm='https://foo.bar/token')
+        self.assertEqual('tok', token)
+        session.get.assert_called_once_with(
+            'https://foo.bar/token', params={}, auth=None, timeout=60)
+
+    def test_get_bearer_token_service_match(self):
+        session = mock.Mock()
+        resp = mock.Mock()
+        resp.json.return_value = {'token': 'tok'}
+        session.get.return_value = resp
+        token = oci_registry.RegistrySessionHelper.get_bearer_token(
+            session, 'oci://localhost/foo/bar:meow',
+            realm='https://localhost/auth',
+            service='localhost')
+        self.assertEqual('tok', token)
+        session.get.assert_called_once_with(
+            'https://localhost/auth', params={'service': 'localhost'},
+            auth=None, timeout=60)
+
+    def test_get_bearer_token_service_mismatch(self):
+        # A realm which points back at the image source host is not
+        # sufficient when a conveyed service names something else.
+        session = mock.Mock()
+        self.assertRaises(
+            exception.ImageAuthenticationServiceMismatch,
+            oci_registry.RegistrySessionHelper.get_bearer_token,
+            session,
+            'oci://localhost/foo/bar:meow',
+            realm='https://localhost/auth',
+            service='harbor-registry')
+        session.get.assert_not_called()
+
+    def test_get_bearer_token_trusted_image_host_accepts_conveyed_realm(self):
+        # For a trusted image source host, the challenge is accepted as
+        # conveyed, including a realm on a separate host and a service
+        # which does not match the image source host.
+        CONF.set_override('secure_cdn_registries', ['docker.io'],
+                          group='oci')
+        session = mock.Mock()
+        resp = mock.Mock()
+        resp.json.return_value = {'token': 'tok'}
+        session.get.return_value = resp
+        token = oci_registry.RegistrySessionHelper.get_bearer_token(
+            session, 'oci://registry-1.docker.io/foo/bar:meow',
+            realm='https://auth.docker.io/token',
+            service='registry.docker.io')
+        self.assertEqual('tok', token)
+        session.get.assert_called_once_with(
+            'https://auth.docker.io/token',
+            params={'service': 'registry.docker.io'}, auth=None,
+            timeout=60)
 
     def test_is_trusted_cdn_host_exact_match(self):
         CONF.set_override('secure_cdn_registries',

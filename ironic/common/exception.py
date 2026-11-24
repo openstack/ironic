@@ -1110,6 +1110,26 @@ class ImageServiceAuthenticationRequired(ImageUnacceptable):
                  "Unable to proceed.")
 
 
+class ImageAuthenticationRealmHostMismatch(InvalidImage):
+    """The authentication realm host does not match the image source host."""
+    _msg_fmt = _("The host of the authentication realm (%(realm_host)s) "
+                 "returned by the image source does not match the host of "
+                 "the image source (%(image_host)s). Refusing to convey "
+                 "authentication credentials to the realm. If the registry "
+                 "is legitimate, its host may be trusted through the "
+                 "[oci]secure_cdn_registries configuration.")
+
+
+class ImageAuthenticationServiceMismatch(InvalidImage):
+    """The conveyed authentication service does not match the image host."""
+    _msg_fmt = _("The service (%(service)s) conveyed by the image source "
+                 "does not match the host of the image source "
+                 "(%(image_host)s). Refusing to proceed with "
+                 "authentication. If the registry is legitimate, its host "
+                 "may be trusted through the [oci]secure_cdn_registries "
+                 "configuration.")
+
+
 class InspectionRuleAlreadyExists(Conflict):
     """Rule requested already exists in the database."""
     _msg_fmt = _("A rule with UUID %(uuid)s already exists.")

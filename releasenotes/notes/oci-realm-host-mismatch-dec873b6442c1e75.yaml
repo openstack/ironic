@@ -1,0 +1,17 @@
+---
+security:
+  - |
+    Hardened the OCI container registry client against a spoofed
+    authentication realm which could direct credentials to an
+    unexpected host. Authentication is now only permitted against the
+    host of the image source, or a host listed in the
+    ``[oci]secure_cdn_registries`` configuration. For more
+    information, see
+    `bug 2175406 <https://bugs.launchpad.net/ironic/+bug/2175406>`_.
+fixes:
+  - |
+    Malformed authentication challenges from an OCI registry, such as
+    a missing realm, now produce a clear error message. Registry
+    credentials from the ``[oci]authentication_config`` file are also
+    now matched by the host of the image source rather than the host
+    of the authentication realm.
