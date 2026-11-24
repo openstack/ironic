@@ -1,0 +1,10 @@
+---
+security:
+  - |
+    A node's ``last_error`` no longer includes the arguments of the step that
+    failed. Several messages included the whole step, arguments and all,
+    which would expose a secret step argument to anyone allowed to read
+    ``last_error`` and in node notifications and history. These messages now
+    name the step as ``<interface>.<step>``, as other step failures already
+    did. This is a preventive change: no existing step accepts a secret
+    argument, but future steps may.
