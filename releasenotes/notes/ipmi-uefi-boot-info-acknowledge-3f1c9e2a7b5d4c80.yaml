@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    When setting the boot device of a Supermicro node in UEFI boot mode, the
+    ``ipmitool`` management interface now resets the Boot Info Acknowledge
+    parameter before setting the boot flags, as ``ipmitool chassis bootdev``
+    and FreeIPMI do. Supermicro BIOSes ignored the boot flags without it, so
+    the node did not boot from the network for deployment or cleaning. Nodes
+    are recognized as Supermicro from the ``vendor`` property.

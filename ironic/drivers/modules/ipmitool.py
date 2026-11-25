@@ -211,6 +211,11 @@ def _vendor_aware_boot_device_map(task):
     return boot_dev_map
 
 
+def _is_supermicro(node):
+    """Whether the node's vendor property is Supermicro."""
+    return str(node.properties.get('vendor') or '').lower() == 'supermicro'
+
+
 def _check_option_support(options):
     """Checks if the specific ipmitool options are supported on host.
 
@@ -1294,6 +1299,16 @@ class IPMIManagement(base.ManagementInterface):
             boot_device_map = _vendor_aware_boot_device_map(task)
             raw_cmd = ('0x00 0x08 0x05 %s %s 0x00 0x00 0x00' %
                        (efi_persistence, boot_device_map[device]))
+            # Supermicro BIOSes ignore the boot flags unless the boot info
+            # is marked as not yet handled by BIOS/POST (parameter 4), as
+            # ipmitool and freeipmi do. Limited to Supermicro so other
+            # vendors keep the current behavior.
+            if _is_supermicro(task.node):
+                try:
+                    send_raw(task, '0x00 0x08 0x04 0x01 0x01')
+                except exception.IPMIFailure:
+                    LOG.warning('Failed to reset boot info acknowledge for '
+                                'node %s, continuing', task.node.uuid)
             send_raw(task, raw_cmd)
             return
 
