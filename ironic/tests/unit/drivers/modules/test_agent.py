@@ -589,25 +589,6 @@ class TestAgentDeploy(CommonTestsMixin, db_base.DbTestCase):
             validate_capability_mock.assert_called_once_with(task.node)
             validate_http_mock.assert_called_once_with(task.node)
 
-    @mock.patch.object(agent, 'validate_http_provisioning_configuration',
-                       autospec=True)
-    @mock.patch.object(deploy_utils, 'validate_capabilities',
-                       spec_set=True, autospec=True)
-    @mock.patch.object(pxe.PXEBoot, 'validate', autospec=True)
-    def test_validate_driver_info_manage_agent_boot_false(
-            self, pxe_boot_validate_mock, validate_capability_mock,
-            validate_http_mock):
-
-        self.config(manage_agent_boot=False, group='agent')
-        self.node.driver_info = {}
-        self.node.save()
-        with task_manager.acquire(
-                self.context, self.node['uuid'], shared=False) as task:
-            self.driver.validate(task)
-            self.assertFalse(pxe_boot_validate_mock.called)
-            validate_capability_mock.assert_called_once_with(task.node)
-            validate_http_mock.assert_called_once_with(task.node)
-
     @mock.patch.object(pxe.PXEBoot, 'validate', autospec=True)
     def test_validate_instance_info_missing_params(
             self, pxe_boot_validate_mock):
@@ -966,38 +947,6 @@ class TestAgentDeploy(CommonTestsMixin, db_base.DbTestCase):
         self.node.refresh()
         self.assertEqual('bar', self.node.instance_info['foo'])
 
-    @mock.patch.object(flat_network.FlatNetwork, 'add_provisioning_network',
-                       spec_set=True, autospec=True)
-    @mock.patch.object(flat_network.FlatNetwork, 'validate',
-                       spec_set=True, autospec=True)
-    @mock.patch.object(pxe.PXEBoot, 'prepare_ramdisk', autospec=True)
-    @mock.patch.object(deploy_utils, 'build_agent_options', autospec=True)
-    @mock.patch.object(deploy_utils, 'build_instance_info_for_deploy',
-                       autospec=True)
-    def test_prepare_manage_agent_boot_false(
-            self, build_instance_info_mock,
-            build_options_mock, pxe_prepare_ramdisk_mock,
-            validate_net_mock, add_provisioning_net_mock):
-        self.config(group='agent', manage_agent_boot=False)
-        node = self.node
-        node.network_interface = 'flat'
-        node.save()
-        with task_manager.acquire(
-                self.context, self.node['uuid'], shared=False) as task:
-            task.node.provision_state = states.DEPLOYING
-            build_instance_info_mock.return_value = {'foo': 'bar'}
-
-            self.driver.prepare(task)
-
-            validate_net_mock.assert_called_once_with(mock.ANY, task)
-            build_instance_info_mock.assert_called_once_with(task)
-            add_provisioning_net_mock.assert_called_once_with(mock.ANY, task)
-            self.assertFalse(build_options_mock.called)
-            self.assertFalse(pxe_prepare_ramdisk_mock.called)
-
-        self.node.refresh()
-        self.assertEqual('bar', self.node.instance_info['foo'])
-
     @mock.patch.object(pxe.PXEBoot, 'prepare_ramdisk', autospec=True)
     @mock.patch.object(deploy_utils, 'build_agent_options', autospec=True)
     @mock.patch.object(deploy_utils, 'build_instance_info_for_deploy',
@@ -1264,17 +1213,6 @@ class TestAgentDeploy(CommonTestsMixin, db_base.DbTestCase):
                 states.SERVICEWAIT, self.driver.prepare_service(task))
             prepare_inband_service_mock.assert_called_once_with(task)
 
-    @mock.patch.object(deploy_utils, 'prepare_inband_cleaning', autospec=True)
-    def test_prepare_cleaning_manage_agent_boot_false(
-            self, prepare_inband_cleaning_mock):
-        prepare_inband_cleaning_mock.return_value = states.CLEANWAIT
-        self.config(group='agent', manage_agent_boot=False)
-        with task_manager.acquire(self.context, self.node.uuid) as task:
-            self.assertEqual(
-                states.CLEANWAIT, self.driver.prepare_cleaning(task))
-            prepare_inband_cleaning_mock.assert_called_once_with(
-                task, manage_boot=False)
-
     @mock.patch.object(agent.AgentDeploy, 'refresh_steps', autospec=True)
     @mock.patch.object(deploy_utils, 'prepare_inband_cleaning', autospec=True)
     def test_prepare_cleaning_fast_track(self, prepare_inband_cleaning_mock,
@@ -1313,16 +1251,6 @@ class TestAgentDeploy(CommonTestsMixin, db_base.DbTestCase):
             tear_down_service_mock.assert_called_once_with(task)
             lockdown_mock.assert_called_once_with(mock.ANY, task.node,
                                                   fail_if_unavailable=False)
-
-    @mock.patch.object(deploy_utils, 'tear_down_inband_cleaning',
-                       autospec=True)
-    def test_tear_down_cleaning_manage_agent_boot_false(
-            self, tear_down_cleaning_mock):
-        self.config(group='agent', manage_agent_boot=False)
-        with task_manager.acquire(self.context, self.node.uuid) as task:
-            self.driver.tear_down_cleaning(task)
-            tear_down_cleaning_mock.assert_called_once_with(
-                task, manage_boot=False)
 
     def _test_write_image(self, additional_driver_info=None,
                           additional_expected_image_info=None):
@@ -1610,7 +1538,6 @@ class TestAgentDeploy(CommonTestsMixin, db_base.DbTestCase):
                        autospec=True)
     def test_prepare_instance_boot(self, prepare_instance_mock,
                                    uuid_mock, log_mock, destroy_image_mock):
-        self.config(manage_agent_boot=True, group='agent')
         self.config(image_download_source='http', group='agent')
         uuid_mock.return_value = {}
         self.node.provision_state = states.DEPLOYING
@@ -1629,34 +1556,6 @@ class TestAgentDeploy(CommonTestsMixin, db_base.DbTestCase):
             self.assertEqual(states.DEPLOYING, task.node.provision_state)
             self.assertEqual(states.ACTIVE, task.node.target_provision_state)
             destroy_image_mock.assert_called_once_with(task.node)
-
-    @mock.patch.object(deploy_utils, 'destroy_images', autospec=True)
-    @mock.patch.object(agent.LOG, 'warning', spec_set=True, autospec=True)
-    @mock.patch.object(manager_utils, 'node_set_boot_device', autospec=True)
-    @mock.patch.object(agent_client.AgentClient, 'get_partition_uuids',
-                       autospec=True)
-    @mock.patch.object(agent.AgentDeploy, 'prepare_instance_to_boot',
-                       autospec=True)
-    def test_prepare_instance_boot_no_manage_agent_boot(
-            self, prepare_instance_mock, uuid_mock,
-            bootdev_mock, log_mock, destroy_image_mock):
-        self.config(manage_agent_boot=False, group='agent')
-        uuid_mock.return_value = {}
-        self.node.provision_state = states.DEPLOYING
-        self.node.target_provision_state = states.ACTIVE
-        self.node.save()
-        with task_manager.acquire(self.context, self.node.uuid,
-                                  shared=False) as task:
-            task.node.driver_internal_info['is_whole_disk_image'] = True
-            task.driver.deploy.prepare_instance_boot(task)
-            uuid_mock.assert_called_once_with(mock.ANY, task.node)
-            self.assertNotIn('root_uuid_or_disk_id',
-                             task.node.driver_internal_info)
-            self.assertFalse(log_mock.called)
-            self.assertFalse(prepare_instance_mock.called)
-            bootdev_mock.assert_called_once_with(task, 'disk', persistent=True)
-            self.assertEqual(states.DEPLOYING, task.node.provision_state)
-            self.assertEqual(states.ACTIVE, task.node.target_provision_state)
 
     @mock.patch.object(deploy_utils, 'destroy_images', autospec=True)
     @mock.patch.object(agent.LOG, 'warning', spec_set=True, autospec=True)
@@ -2202,7 +2101,6 @@ class AgentRescueTestCase(db_base.DbTestCase):
     def test_agent_rescue(self, mock_node_power_action, mock_build_agent_opts,
                           mock_clean_up_instance, mock_prepare_ramdisk,
                           mock_unconf_tenant_net, mock_add_rescue_net):
-        self.config(manage_agent_boot=True, group='agent')
         mock_build_agent_opts.return_value = {'ipa-api-url': 'fake-api'}
         with task_manager.acquire(self.context, self.node.uuid) as task:
             result = task.driver.rescue.rescue(task)
@@ -2225,38 +2123,10 @@ class AgentRescueTestCase(db_base.DbTestCase):
     @mock.patch.object(fake.FakeBoot, 'clean_up_instance', autospec=True)
     @mock.patch.object(deploy_utils, 'build_agent_options', autospec=True)
     @mock.patch.object(manager_utils, 'node_power_action', autospec=True)
-    def test_agent_rescue_no_manage_agent_boot(self, mock_node_power_action,
-                                               mock_build_agent_opts,
-                                               mock_clean_up_instance,
-                                               mock_prepare_ramdisk,
-                                               mock_unconf_tenant_net,
-                                               mock_add_rescue_net):
-        self.config(manage_agent_boot=False, group='agent')
-        with task_manager.acquire(self.context, self.node.uuid) as task:
-            result = task.driver.rescue.rescue(task)
-            mock_node_power_action.assert_has_calls(
-                [mock.call(task, states.POWER_OFF),
-                 mock.call(task, states.POWER_ON)])
-            mock_clean_up_instance.assert_called_once_with(mock.ANY, task)
-            mock_unconf_tenant_net.assert_called_once_with(mock.ANY, task)
-            mock_add_rescue_net.assert_called_once_with(mock.ANY, task)
-            self.assertFalse(mock_build_agent_opts.called)
-            self.assertFalse(mock_prepare_ramdisk.called)
-            self.assertEqual(states.RESCUEWAIT, result)
-
-    @mock.patch.object(flat_network.FlatNetwork, 'add_rescuing_network',
-                       spec_set=True, autospec=True)
-    @mock.patch.object(flat_network.FlatNetwork, 'unconfigure_tenant_networks',
-                       spec_set=True, autospec=True)
-    @mock.patch.object(fake.FakeBoot, 'prepare_ramdisk', autospec=True)
-    @mock.patch.object(fake.FakeBoot, 'clean_up_instance', autospec=True)
-    @mock.patch.object(deploy_utils, 'build_agent_options', autospec=True)
-    @mock.patch.object(manager_utils, 'node_power_action', autospec=True)
     def test_agent_rescue_disable_power_off(
             self, mock_node_power_action, mock_build_agent_opts,
             mock_clean_up_instance, mock_prepare_ramdisk,
             mock_unconf_tenant_net, mock_add_rescue_net):
-        self.config(manage_agent_boot=True, group='agent')
         mock_build_agent_opts.return_value = {'ipa-api-url': 'fake-api'}
         with task_manager.acquire(self.context, self.node.uuid) as task:
             task.node.disable_power_off = True
@@ -2281,7 +2151,6 @@ class AgentRescueTestCase(db_base.DbTestCase):
                             mock_prepare_instance, mock_conf_tenant_net,
                             mock_remove_rescue_net):
         """Test unrescue in case where boot driver prepares instance reboot."""
-        self.config(manage_agent_boot=True, group='agent')
         with task_manager.acquire(self.context, self.node.uuid) as task:
             result = task.driver.rescue.unrescue(task)
             mock_node_power_action.assert_has_calls(
@@ -2301,36 +2170,11 @@ class AgentRescueTestCase(db_base.DbTestCase):
     @mock.patch.object(fake.FakeBoot, 'prepare_instance', autospec=True)
     @mock.patch.object(fake.FakeBoot, 'clean_up_ramdisk', autospec=True)
     @mock.patch.object(manager_utils, 'node_power_action', autospec=True)
-    def test_agent_unrescue_no_manage_agent_boot(self, mock_node_power_action,
-                                                 mock_clean_ramdisk,
-                                                 mock_prepare_instance,
-                                                 mock_conf_tenant_net,
-                                                 mock_remove_rescue_net):
-        self.config(manage_agent_boot=False, group='agent')
-        with task_manager.acquire(self.context, self.node.uuid) as task:
-            result = task.driver.rescue.unrescue(task)
-            mock_node_power_action.assert_has_calls(
-                [mock.call(task, states.POWER_OFF),
-                 mock.call(task, states.POWER_ON)])
-            self.assertFalse(mock_clean_ramdisk.called)
-            mock_remove_rescue_net.assert_called_once_with(mock.ANY, task)
-            mock_conf_tenant_net.assert_called_once_with(mock.ANY, task)
-            mock_prepare_instance.assert_called_once_with(mock.ANY, task)
-            self.assertEqual(states.ACTIVE, result)
-
-    @mock.patch.object(flat_network.FlatNetwork, 'remove_rescuing_network',
-                       spec_set=True, autospec=True)
-    @mock.patch.object(flat_network.FlatNetwork, 'configure_tenant_networks',
-                       spec_set=True, autospec=True)
-    @mock.patch.object(fake.FakeBoot, 'prepare_instance', autospec=True)
-    @mock.patch.object(fake.FakeBoot, 'clean_up_ramdisk', autospec=True)
-    @mock.patch.object(manager_utils, 'node_power_action', autospec=True)
     def test_agent_unrescue_disable_power_off(
             self, mock_node_power_action, mock_clean_ramdisk,
             mock_prepare_instance, mock_conf_tenant_net,
             mock_remove_rescue_net):
         """Test unrescue in case where boot driver prepares instance reboot."""
-        self.config(manage_agent_boot=True, group='agent')
         with task_manager.acquire(self.context, self.node.uuid) as task:
             task.node.disable_power_off = True
             result = task.driver.rescue.unrescue(task)
@@ -2391,21 +2235,6 @@ class AgentRescueTestCase(db_base.DbTestCase):
 
     @mock.patch.object(flat_network.FlatNetwork, 'validate_rescue',
                        autospec=True)
-    @mock.patch.object(fake.FakeBoot, 'validate', autospec=True)
-    @mock.patch.object(fake.FakeBoot, 'validate_rescue', autospec=True)
-    def test_agent_rescue_validate_no_manage_agent(self,
-                                                   mock_boot_validate_rescue,
-                                                   mock_boot_validate,
-                                                   mock_rescuing_net):
-        self.config(manage_agent_boot=False, group='agent')
-        with task_manager.acquire(self.context, self.node.uuid) as task:
-            task.driver.rescue.validate(task)
-            mock_rescuing_net.assert_called_once_with(mock.ANY, task)
-            self.assertFalse(mock_boot_validate.called)
-            self.assertFalse(mock_boot_validate_rescue.called)
-
-    @mock.patch.object(flat_network.FlatNetwork, 'validate_rescue',
-                       autospec=True)
     @mock.patch.object(fake.FakeBoot, 'validate_rescue', autospec=True)
     def test_agent_rescue_validate_fails_no_rescue_password(
             self, mock_boot_validate, mock_rescuing_net):
@@ -2448,18 +2277,6 @@ class AgentRescueTestCase(db_base.DbTestCase):
                 mock.ANY, task)
             mock_remove_rescue_net.assert_called_once_with(mock.ANY, task)
 
-    @mock.patch.object(flat_network.FlatNetwork, 'remove_rescuing_network',
-                       spec_set=True, autospec=True)
-    @mock.patch.object(fake.FakeBoot, 'clean_up_ramdisk', autospec=True)
-    def test_agent_rescue_clean_up_no_manage_boot(self, mock_clean_ramdisk,
-                                                  mock_remove_rescue_net):
-        self.config(manage_agent_boot=False, group='agent')
-        with task_manager.acquire(self.context, self.node.uuid) as task:
-            task.driver.rescue.clean_up(task)
-            self.assertNotIn('rescue_password', task.node.instance_info)
-            self.assertFalse(mock_clean_ramdisk.called)
-            mock_remove_rescue_net.assert_called_once_with(mock.ANY, task)
-
     @mock.patch.object(manager_utils, 'restore_power_state_if_needed',
                        autospec=True)
     @mock.patch.object(manager_utils, 'power_on_node_if_needed',
@@ -2477,7 +2294,6 @@ class AgentRescueTestCase(db_base.DbTestCase):
             mock_clean_up_instance, mock_prepare_ramdisk,
             mock_unconf_tenant_net, mock_add_rescue_net,
             power_on_node_if_needed_mock, restore_power_state_mock):
-        self.config(manage_agent_boot=True, group='agent')
         mock_build_agent_opts.return_value = {'ipa-api-url': 'fake-api'}
         with task_manager.acquire(self.context, self.node.uuid) as task:
             power_on_node_if_needed_mock.return_value = states.POWER_OFF
@@ -2512,7 +2328,6 @@ class AgentRescueTestCase(db_base.DbTestCase):
             mock_prepare_instance, mock_conf_tenant_net,
             mock_remove_rescue_net, power_on_node_if_needed_mock,
             restore_power_state_mock):
-        self.config(manage_agent_boot=True, group='agent')
         with task_manager.acquire(self.context, self.node.uuid) as task:
             power_on_node_if_needed_mock.return_value = states.POWER_OFF
             result = task.driver.rescue.unrescue(task)

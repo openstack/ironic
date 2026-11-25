@@ -1,0 +1,6 @@
+---
+upgrade:
+  - |
+    Removes the deprecated ``[agent]/manage_agent_boot`` configuration
+    option, which was deprecated in the 2024.2 release. Ironic now
+    always manages booting of the agent ramdisk.
