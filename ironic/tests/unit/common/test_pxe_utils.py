@@ -1229,7 +1229,7 @@ class TestPXEUtils(db_base.DbTestCase):
         mock_isdir.return_value = False
         self.config(group='pxe', dir_permission=0o777)
 
-        def write_to_file(path, contents):
+        def write_to_file(path, contents, permission=None):
             self.assertIn('/grub/grub.cfg', path)
             self.assertIn(
                 'source /tftpboot/$net_default_mac.conf',
@@ -1251,6 +1251,30 @@ class TestPXEUtils(db_base.DbTestCase):
         mock_chmod.assert_has_calls([
             mock.call('/tftpboot/grub', 0o777),
             mock.call('/httpboot/grub', 0o777)
+        ])
+
+    @mock.patch.object(os, 'makedirs', autospec=True)
+    @mock.patch.object(os.path, 'isdir', autospec=True)
+    @mock.patch.object(os, 'chmod', autospec=True)
+    def test_place_common_config_file_permission(self, mock_chmod,
+                                                 mock_isdir, mock_makedirs):
+        # The initial grub.cfg must be written honoring
+        # [pxe]file_permission so that the TFTP server can read it.
+        self.config(initial_grub_template=os.path.join(
+                    '$pybasedir',
+                    'drivers/modules/initial_grub_cfg.template'),
+                    group='pxe')
+        mock_isdir.return_value = True
+        self.config(group='pxe', file_permission=0o644)
+
+        with mock.patch('ironic.common.utils.write_to_file',
+                        autospec=True) as mock_write:
+            pxe_utils.place_common_config()
+
+        self.assertEqual(2, mock_write.call_count)
+        mock_write.assert_has_calls([
+            mock.call('/tftpboot/grub/grub.cfg', mock.ANY, 0o644),
+            mock.call('/httpboot/grub/grub.cfg', mock.ANY, 0o644),
         ])
 
     @mock.patch.object(os, 'makedirs', autospec=True)

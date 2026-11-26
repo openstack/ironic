@@ -1419,4 +1419,5 @@ def place_common_config():
             CONF.pxe.initial_grub_template,
             {'tftp_root': _get_root_dir(False)})
         initial_grub_path = os.path.join(grub_dir_path, 'grub.cfg')
-        utils.write_to_file(initial_grub_path, initial_grub)
+        utils.write_to_file(initial_grub_path, initial_grub,
+                            CONF.pxe.file_permission)
