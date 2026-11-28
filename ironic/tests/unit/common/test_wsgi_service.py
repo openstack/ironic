@@ -370,12 +370,12 @@ class TestWSGIService(base.TestCase):
         mock_context = mock.Mock()
         mock_ssl_adapter.return_value.context = mock_context
 
-        fake_ctx = mock.Mock()
+        fake_ctx = ssl.create_default_context()
         fake_ctx.maximum_version = ssl.TLSVersion.TLSv1_2
 
         with mock.patch.object(
-            ssl, 'SSLContext', autospec=True,
-            return_value=fake_ctx
+            ssl, 'create_default_context', return_value=fake_ctx,
+            autospec=True,
         ):
             self.assertRaisesRegex(
                 RuntimeError,

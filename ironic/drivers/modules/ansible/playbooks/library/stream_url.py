@@ -55,7 +55,7 @@ class StreamingDownloader(object):
         self.chunksize = chunksize
         session = requests.Session()
         if tls_min_version or tls_ciphers:
-            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            ctx = ssl.ssl.create_default_context()
             ctx.check_hostname = False
             ctx.verify_mode = ssl.CERT_NONE
             if tls_min_version:
