@@ -298,6 +298,27 @@ class RedfishInspectTestCase(db_base.DbTestCase):
                          inventory['inventory']['pci_devices'])
 
     @mock.patch.object(redfish_utils, 'get_system', autospec=True)
+    def test_inspect_hardware_keeps_properties_set_by_later_hooks(
+            self, mock_get_system):
+        self.init_system_mock(mock_get_system.return_value)
+
+        with task_manager.acquire(self.context, self.node.uuid,
+                                  shared=True) as task:
+            # The architecture hook saves the node, so the cpus hook that
+            # runs after it works on the reloaded properties. The hooks
+            # manager is cached per interface, so bypass the cache.
+            with mock.patch.dict(inspect_utils._HOOKS_MGR, clear=True):
+                task.driver.inspect.hooks = (
+                    inspect_utils.validate_inspection_hooks(
+                        'redfish', ['architecture', 'cpus']))
+            task.driver.inspect.inspect_hardware(task)
+
+        self.node.refresh()
+        self.assertEqual(8, self.node.properties['cpus'])
+        self.assertEqual('x86_64', self.node.properties['cpu_arch'])
+        self.assertEqual(2048, self.node.properties['memory_mb'])
+
+    @mock.patch.object(redfish_utils, 'get_system', autospec=True)
     def test_inspect_hardware_fail_missing_cpu_arch(self, mock_get_system):
         system_mock = self.init_system_mock(mock_get_system.return_value)
         mock_processor = system_mock.processors.get_members.return_value[0]

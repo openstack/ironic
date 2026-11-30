@@ -168,6 +168,11 @@ class RedfishInspect(base.InspectInterface):
         if pxe_port_macs:
             inventory['boot']['pxe_interface'] = pxe_port_macs[0]
 
+        # Set before hooks and rules run. Their node saves reload properties as
+        # a new dict, so saving the old dict at the end would revert their
+        # changes.
+        task.node.properties = inspected_properties
+
         plugin_data = {}
 
         # Collect LLDP data from Redfish NetworkAdapter Ports
@@ -187,6 +192,7 @@ class RedfishInspect(base.InspectInterface):
                                             task.context)
         engine.apply_rules(task, inventory, plugin_data, 'main')
 
+        inspected_properties = task.node.properties
         valid_keys = self.ESSENTIAL_PROPERTIES
         missing_keys = valid_keys - set(inspected_properties)
         if missing_keys:
@@ -196,7 +202,6 @@ class RedfishInspect(base.InspectInterface):
                       'node': task.node.uuid})
             raise exception.HardwareInspectionFailure(error=error)
 
-        task.node.properties = inspected_properties
         task.node.save()
         LOG.debug("Node properties for %(node)s are updated as "
                   "%(properties)s", {'properties': inspected_properties,
