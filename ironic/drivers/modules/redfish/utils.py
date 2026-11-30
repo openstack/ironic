@@ -489,6 +489,14 @@ async def async_session(driver_info):
         verify=driver_info.get('verify_ca', True),
         auth_type=driver_info.get('auth_type', 'auto'),
         root_prefix=driver_info.get('root_prefix'),
+        # Only present when the node or [redfish] asks for them, and
+        # None leaves the negotiation to the system crypto policy. A
+        # node that pins a minimum version or a cipher list has to get
+        # the same treatment here as it does from sushy, otherwise
+        # moving a driver onto the async path quietly relaxes the TLS
+        # settings an operator configured.
+        tls_min_version=driver_info.get('tls_min_version'),
+        tls_ciphers=driver_info.get('tls_ciphers'),
         # The two timeouts are kept apart, as they are for sushy. Folding
         # them into one with max() meant a BMC that drops packets was
         # given the whole read timeout to answer a connection on every

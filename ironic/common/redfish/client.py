@@ -68,7 +68,8 @@ class AsyncRedfishClient:
                  auth_type='auto', root_prefix=None,
                  default_request_timeout=60, response_callback=None,
                  server_side_retries=3, server_side_retries_delay=2,
-                 connect_timeout=None):
+                 connect_timeout=None, tls_min_version=None,
+                 tls_ciphers=None):
         """Initialize the async Redfish client.
 
         :param base_url: Base URL of the Redfish service
@@ -95,7 +96,16 @@ class AsyncRedfishClient:
             swallows packets from holding a caller for the whole read
             timeout on every attempt of the retry chain. None, the default,
             leaves connecting bounded by ``default_request_timeout``.
-        :raises: ValueError if auth_type is invalid.
+        :param tls_min_version: Minimum TLS version to negotiate, one of
+            '1.1', '1.2' or '1.3'. Mirrors sushy's ``tls_min_version`` so
+            that a node carrying ``redfish_tls_minimum_version`` is
+            handled the same way here as by the synchronous driver.
+            None leaves the minimum to the system crypto policy.
+        :param tls_ciphers: OpenSSL cipher list string restricting the
+            ciphers offered to the BMC. Mirrors sushy's ``tls_ciphers``,
+            from ``redfish_tls_ciphers``. None uses the system defaults.
+        :raises: ValueError if auth_type, tls_min_version or tls_ciphers
+            is invalid.
         """
         self._base_url = base_url
         self._root_prefix = root_prefix or '/redfish/v1'
@@ -108,7 +118,9 @@ class AsyncRedfishClient:
             response_callback=response_callback,
             server_side_retries=server_side_retries,
             server_side_retries_delay=server_side_retries_delay,
-            connect_timeout=connect_timeout
+            connect_timeout=connect_timeout,
+            tls_min_version=tls_min_version,
+            tls_ciphers=tls_ciphers
         )
 
         # Create auth based on type

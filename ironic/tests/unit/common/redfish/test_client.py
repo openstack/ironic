@@ -627,3 +627,42 @@ class TestClientInitOrder(base.TestCase):
         obj = self._client(root_prefix='/rf/v2')
 
         self.assertEqual('/rf/v2', obj._auth._root_prefix)
+
+
+class TestTLSParametersPassThrough(base.TestCase):
+    """The TLS settings have to reach the connector to do anything.
+
+    Same shape as the connect timeout: the connector grows a parameter
+    and the client has to forward it, otherwise a node configured with
+    redfish_tls_minimum_version or redfish_tls_ciphers is handled with
+    whatever the system crypto policy allows.
+    """
+
+    @mock.patch('ironic.common.redfish.connector.AsyncConnector',
+                autospec=True)
+    def test_tls_parameters_reach_the_connector(self, mock_conn_class):
+        client.AsyncRedfishClient('https://bmc.example.com',
+                                  tls_min_version='1.3',
+                                  tls_ciphers='ECDHE+AESGCM')
+
+        kwargs = mock_conn_class.call_args.kwargs
+        self.assertEqual('1.3', kwargs['tls_min_version'])
+        self.assertEqual('ECDHE+AESGCM', kwargs['tls_ciphers'])
+
+    @mock.patch('ironic.common.redfish.connector.AsyncConnector',
+                autospec=True)
+    def test_tls_parameters_default_to_none(self, mock_conn_class):
+        """Unset, nothing changes for existing callers."""
+        client.AsyncRedfishClient('https://bmc.example.com')
+
+        kwargs = mock_conn_class.call_args.kwargs
+        self.assertIsNone(kwargs['tls_min_version'])
+        self.assertIsNone(kwargs['tls_ciphers'])
+
+    def test_verify_and_tls_parameters_combine(self):
+        """End to end through the real connector, not a mock."""
+        obj = client.AsyncRedfishClient('https://bmc.example.com',
+                                        verify=False,
+                                        tls_min_version='1.2')
+
+        self.assertFalse(obj._connector._verify.check_hostname)
