@@ -49,7 +49,7 @@ def check_tls_version_supported(version_str):
             % {'ver': version_str, 'attr': version.name}
         )
 
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx = ssl.create_default_context()
     max_ver = ctx.maximum_version
     if (max_ver != ssl.TLSVersion.MAXIMUM_SUPPORTED
             and version > max_ver):
@@ -86,7 +86,7 @@ def build_ssl_context(tls_minimum_version=None, tls_ciphers=None):
     if not tls_minimum_version and not tls_ciphers:
         return None
 
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx = ssl.create_default_context()
     # Verification is handled separately via the requests
     # verify parameter; default to permissive here so that
     # the caller's verify setting remains the single source
