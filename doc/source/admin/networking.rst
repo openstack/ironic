@@ -517,7 +517,10 @@ behalf of users seeking their ports to be attached.
    .. code-block:: ini
 
      [ml2]
-     mechanism_drivers = ovs,baremetal
+     # For OVS:
+     mechanism_drivers = openvswitch,baremetal
+     # For OVN:
+     # mechanism_drivers = ovn,baremetal
 
 #. Restart your Neutron API service, which houses the ML2 mechanism drivers.
 

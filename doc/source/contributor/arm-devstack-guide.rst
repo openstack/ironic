@@ -80,9 +80,13 @@ Create devstack/local.conf with the following content::
     # IPV4_ADDRS_SAFE_TO_USE=10.1.0.0/20
     # NETWORK_GATEWAY=10.1.0.1
 
-    Q_AGENT=openvswitch
-    Q_ML2_PLUGIN_MECHANISM_DRIVERS=openvswitch
-    Q_ML2_TENANT_NETWORK_TYPE=vxlan
+    # Networking configuration. DevStack defaults to OVN. To use the
+    # legacy OVS agent instead, uncomment the lines below and also enable
+    # the OVS agent services (q-agt, q-dhcp, q-l3, q-meta) in the service
+    # list above.
+    # Q_AGENT=openvswitch
+    # Q_ML2_PLUGIN_MECHANISM_DRIVERS=openvswitch
+    # Q_ML2_TENANT_NETWORK_TYPE=vxlan
 
     # Log all output to files
     LOGFILE=/opt/stack/devstack.log

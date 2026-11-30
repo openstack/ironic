@@ -13,7 +13,7 @@ Using VMs as baremetal servers
 
 This scenario shows how to setup Devstack to use Ironic/Neutron integration
 with VMs as baremetal servers and ML2 ``networking-generic-switch``
-that interacts with OVS.
+that interacts with an OVS bridge acting as a simulated physical switch.
 
 .. _DevstackMTNetwork:
 
@@ -30,7 +30,8 @@ configured in Neutron.
     # Configure ironic from ironic devstack plugin.
     enable_plugin ironic https://opendev.org/openstack/ironic
 
-    # Install networking-generic-switch Neutron ML2 driver that interacts with OVS
+    # Install networking-generic-switch Neutron ML2 driver that manages switch configurations.
+    # In this devstack setup, an OVS bridge is used to simulate a physical switch.
     enable_plugin networking-generic-switch https://opendev.org/openstack/networking-generic-switch
 
     # Add link local info when registering Ironic node
