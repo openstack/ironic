@@ -1,0 +1,18 @@
+---
+fixes:
+  - |
+    After rebooting a node to apply firmware, the Redfish firmware interface
+    now also recognises that the node has reset when its BootProgress
+    changes from ``OSRunning`` to ``OEM``, and checks for it more often.
+    Dell iDRAC may report ``OEM`` for most of the boot that follows, so the
+    reset could be missed, and the firmware update step then waited for
+    ``[redfish]firmware_update_post_reboot_wait`` before continuing.
+upgrade:
+  - |
+    The default of ``[redfish]firmware_update_status_interval`` is now 15
+    seconds instead of 60, so that a node resetting after a reboot that
+    applies firmware, and the progress of its updates, are noticed sooner.
+    The default of ``[redfish]firmware_update_nic_starting_wait`` is now 60
+    seconds instead of 30: it is only checked when the status is, so with
+    the previous interval a NIC update task was in practice given a minute
+    or more, and the new default keeps that.

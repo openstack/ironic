@@ -1041,10 +1041,23 @@ class BootChangedSinceTestCase(db_base.DbTestCase):
                 self.assertTrue(redfish_utils.boot_changed_since(
                     self.BEFORE, {'state': state.value}))
 
-    def test_changed_to_oem_is_not_reset_evidence(self):
-        # Dell iDRAC reports OEM after POST when no boot device is found.
-        self.assertFalse(redfish_utils.boot_changed_since(
+    def test_changed_to_oem_after_os_running(self):
+        # A boot that reached the OS cannot move on to OEM without a new
+        # boot; Dell iDRAC may report OEM for most of the boot.
+        self.assertTrue(redfish_utils.boot_changed_since(
             self.BEFORE, {'state': 'OEM'}))
+
+    def test_changed_to_oem_after_unfinished_boot_is_not_reset_evidence(self):
+        # Dell iDRAC reports OEM after POST when no boot device is found,
+        # so a boot still in progress before the reboot may end in OEM.
+        for state in ('PCIResourceConfigStarted',
+                      'SystemHardwareInitializationComplete',
+                      'OSBootStarted'):
+            with self.subTest(state=state):
+                self.assertFalse(redfish_utils.boot_changed_since(
+                    {'state': state}, {'state': 'OEM'}))
+        self.assertFalse(redfish_utils.boot_changed_since(
+            {'state': 'OEM'}, {'state': 'OEM'}))
 
     def test_changed_to_post_complete_is_not_reset_evidence(self):
         before = {'state': 'OSBootStarted'}
