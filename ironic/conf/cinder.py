@@ -38,8 +38,8 @@ opts = [
 
 def register_opts(conf):
     conf.register_opts(opts, group='cinder')
-    auth.register_auth_opts(conf, 'cinder', service_type='volumev3')
+    auth.register_auth_opts(conf, 'cinder', service_type='block-storage')
 
 
 def list_opts():
-    return auth.add_auth_opts(opts, service_type='volumev3')
+    return auth.add_auth_opts(opts, service_type='block-storage')

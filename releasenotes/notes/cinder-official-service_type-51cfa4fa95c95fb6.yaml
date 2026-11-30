@@ -1,0 +1,5 @@
+---
+upgrade:
+  - |
+    The ``[cinder] service_type`` option now defaults to ``block-storage``,
+    which is the official and authorized service type name for cinder.
