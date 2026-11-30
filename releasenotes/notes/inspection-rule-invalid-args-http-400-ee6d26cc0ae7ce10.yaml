@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Fixes creating or updating an inspection rule with invalid operator or
+    action arguments failing with HTTP 500. The request is now rejected
+    with HTTP 400 naming the arguments at fault.

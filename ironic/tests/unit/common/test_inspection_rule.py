@@ -10,6 +10,7 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+from http import client as http_client
 from unittest import mock
 import yaml
 
@@ -406,6 +407,20 @@ class TestOperators(TestInspectionRules):
         # The message must be interpolated, not a stringified tuple.
         self.assertEqual('Not enough arguments provided. Missing: value',
                          str(exc))
+
+    def test_validate_rule_reports_bad_args_as_invalid(self):
+        """Bad operator args must surface as Invalid (HTTP 400), not 500."""
+        rule = {
+            'uuid': '11111111-2222-3333-4444-555555555555',
+            'phase': 'main',
+            'priority': 0,
+            'conditions': [{'op': 'eq', 'args': {'bogus': 1}}],
+            'actions': [{'op': 'set-attribute',
+                         'args': {'path': 'driver_info/x', 'value': 'y'}}],
+        }
+        exc = self.assertRaises(exception.Invalid,
+                                validation.validate_rule, rule)
+        self.assertEqual(http_client.BAD_REQUEST, exc.code)
 
     def test_operator_exceptions(self):
         """Test that operators raise proper exceptions for invalid inputs."""
