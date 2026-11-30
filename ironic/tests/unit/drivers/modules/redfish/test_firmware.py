@@ -3734,15 +3734,36 @@ class RedfishFirmwareVerifyTestCase(db_base.DbTestCase):
     @mock.patch.object(redfish_utils, 'get_task_monitor', autospec=True)
     def test_oem_state_is_not_proof_of_reset(self, tm_mock, continue_mock,
                                              get_system_mock):
-        # Dell iDRAC reports OEM after POST when no boot device is found.
+        # Dell iDRAC reports OEM after POST when no boot device is found,
+        # so a boot still in progress before the reboot may end in OEM.
         tm_mock.return_value = self._task_monitor()
-        verify = self._verify()
+        verify = self._verify(before={'state': 'PCIResourceConfigStarted'})
         for state in (sushy.BootProgressStates.OEM,
                       sushy.BootProgressStates.OS_RUNNING):
             get_system_mock.return_value = self._system(state)
             self._poll(verify)
         continue_mock.assert_not_called()
         self.assertFalse(verify['new_boot'])
+
+    @mock.patch.object(redfish_fw.RedfishFirmware, '_continue_updates',
+                       autospec=True)
+    @mock.patch.object(redfish_utils, 'get_task_monitor', autospec=True)
+    def test_oem_after_os_running_is_reset(self, tm_mock, continue_mock,
+                                           get_system_mock):
+        # Dell iDRAC can report OEM for most of the boot after a reboot,
+        # from the first poll until the OS runs, with no other state seen.
+        tm_mock.return_value = self._task_monitor()
+        verify = self._verify()
+        get_system_mock.return_value = self._system(
+            sushy.BootProgressStates.OEM)
+        self._poll(verify)
+        self.assertTrue(verify['new_boot'])
+        continue_mock.assert_not_called()
+
+        get_system_mock.return_value = self._system(
+            sushy.BootProgressStates.OS_RUNNING)
+        self._poll(verify)
+        continue_mock.assert_called_once()
 
     @mock.patch.object(redfish_fw.RedfishFirmware, '_continue_updates',
                        autospec=True)

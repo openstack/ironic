@@ -103,9 +103,11 @@ opts = [
                       'representation, meaning starting with ``0o``.')),
     cfg.IntOpt('firmware_update_status_interval',
                min=0,
-               default=60,
+               default=15,
                help=_('Number of seconds to wait between checking for '
-                      'completed firmware update tasks')),
+                      'completed firmware update tasks. After a reboot '
+                      'that applies firmware, this also bounds how soon '
+                      'BootProgress can show that the node has reset.')),
     cfg.IntOpt('firmware_update_fail_interval',
                min=0,
                default=60,
@@ -159,7 +161,7 @@ opts = [
                       'if BMC firmware has been successfully applied.')),
     cfg.IntOpt('firmware_update_nic_starting_wait',
                min=0,
-               default=30,
+               default=60,
                help=_('Time (in seconds) to wait for a NIC firmware update '
                       'task to progress beyond the STARTING state before '
                       'triggering a reboot. Some NICs need a reboot to '

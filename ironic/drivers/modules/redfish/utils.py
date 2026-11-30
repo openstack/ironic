@@ -152,7 +152,9 @@ BOOT_PROGRESS_CLEAN_TARGETS = BOOT_PROGRESS_POST_COMPLETE
 # States reported only while the host is down or early in POST. Reading
 # one after a reboot was requested shows the boot before the reboot has
 # ended. OEM is left out: its meaning is vendor-defined, and some BMCs
-# report it after POST too (Dell iDRAC when no boot device is found).
+# report it after POST too (Dell iDRAC when no boot device is found), so
+# it only counts after a boot that had reached the OS; see
+# boot_changed_since().
 BOOT_PROGRESS_RESET_STATES = frozenset({
     sushy.BootProgressStates.NONE,
     sushy.BootProgressStates.PRIMARY_PROCESSOR,
@@ -811,8 +813,12 @@ def boot_changed_since(before, current):
     resets, the BMC keeps reporting the state the previous boot reached.
     The host has reset if ``LastState`` has changed to one of
     :data:`BOOT_PROGRESS_RESET_STATES`, which are only reported while the
-    host is down or early in POST. Any other change proves nothing, nor
-    does a state missing from either observation.
+    host is down or early in POST, or from ``OSRunning`` to ``OEM``: a
+    boot that has reached the OS cannot move on to ``OEM`` without a new
+    boot, and Dell iDRAC may report ``OEM`` for most of the boot after a
+    reboot. Any other change proves nothing, as the boot in progress
+    before the reboot may simply have moved on, nor does a state missing
+    from either observation.
 
     :param before: an observation from :func:`get_boot_observation` taken
         before the reboot was requested, or None if it could not be read.
@@ -824,9 +830,18 @@ def boot_changed_since(before, current):
         return False
     before_state = before.get('state')
     current_state = current.get('state')
-    return (before_state is not None
-            and current_state in _RESET_STATE_VALUES
-            and before_state != current_state)
+    if before_state is None or current_state == before_state:
+        # Nothing to compare with, or nothing has changed.
+        return False
+
+    if current_state in _RESET_STATE_VALUES:
+        # Only reported while the host is down or early in POST.
+        return True
+
+    # A boot that had reached the OS cannot move on to OEM without a new
+    # boot. After any other state, OEM may be how that boot ended.
+    return (before_state == sushy.BootProgressStates.OS_RUNNING.value
+            and current_state == sushy.BootProgressStates.OEM.value)
 
 
 def check_boot_progress(node, system, target_states):
