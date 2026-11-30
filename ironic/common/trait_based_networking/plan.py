@@ -13,7 +13,8 @@
 
 from collections.abc import Callable
 import itertools
-from typing import cast
+from typing import TypeGuard
+from typing import TypeVar
 
 from ironic.common.i18n import _
 from ironic.common.trait_based_networking import base
@@ -21,6 +22,9 @@ from ironic.conductor import task_manager
 from ironic.objects import node as node_obj
 from ironic.objects import port as port_obj
 from ironic.objects import portgroup as portgroup_obj
+
+
+_ActionT = TypeVar('_ActionT', bound=base.RenderedAction)
 
 
 def filter_out_attached_portlikes(
@@ -32,9 +36,11 @@ def filter_out_attached_portlikes(
             if portlike.uuid not in matched_uuids]
 
 
-def is_no_match_list(actions: list[base.RenderedAction]) -> bool:
-    """Check if a list contains only a NoMatch action"""
-    return len(actions) == 1 and isinstance(actions[0], base.NoMatch)
+def has_matching_actions(
+    actions: list[_ActionT] | list[base.NoMatch],
+) -> TypeGuard[list[_ActionT]]:
+    """Narrow a planner result by excluding its singleton NoMatch list."""
+    return not (len(actions) == 1 and isinstance(actions[0], base.NoMatch))
 
 
 def filter_out_grouped_ports(
@@ -68,7 +74,7 @@ def plan_network(
     :returns: A list of RenderedActions which should be executed by the
         appropriate network driver.
     """
-    rendered_actions = []
+    rendered_actions: list[base.RenderedAction] = []
 
     # Order ports and portgroups by ID, oldest first. This matches the
     # non-TBN port selection logic, which considers ports and portgroups in
@@ -82,49 +88,45 @@ def plan_network(
     portgrouplikes = [base.Portgroup.from_ironic_portgroup(portgroup)
                       for portgroup in node_portgroups]
 
+    # NOTE(clif): Ordering of actions is up to the operator.
     for trait_action in network_trait.actions:
-        new_actions = []
         match trait_action.action:
             case base.Actions.ATTACH_PORT:
-                new_actions = _plan_attach_portlike(
+                port_actions = _plan_attach_portlike(
                     trait_action, node_uuid, portlikes,
                     node_networks, vif, 'port',
                     lambda action_args:
                         base.AttachPort(*action_args))
 
-                if not is_no_match_list(new_actions):
-                    # The planner returns only attach actions or NoMatch.
+                if has_matching_actions(port_actions):
                     portlikes = filter_out_attached_portlikes(
-                        portlikes, cast(list[base.AttachAction], new_actions))
+                        portlikes, port_actions)
+                rendered_actions.extend(port_actions)
             case base.Actions.ATTACH_PORTGROUP:
-                new_actions = _plan_attach_portlike(
+                portgroup_actions = _plan_attach_portlike(
                     trait_action, node_uuid, portgrouplikes,
                     node_networks, vif, 'portgroup',
                     lambda action_args:
                         base.AttachPortgroup(*action_args))
 
-                if not is_no_match_list(new_actions):
+                if has_matching_actions(portgroup_actions):
                     portgrouplikes = filter_out_attached_portlikes(
-                            portgrouplikes,
-                            cast(list[base.AttachAction], new_actions))
+                        portgrouplikes, portgroup_actions)
+                rendered_actions.extend(portgroup_actions)
 
             case base.Actions.GROUP_AND_ATTACH_PORTS:
-                new_actions = _plan_group_and_attach_ports(
+                group_actions = _plan_group_and_attach_ports(
                     trait_action, node_uuid, portlikes,
                     node_networks, vif)
-                if not is_no_match_list(new_actions):
+                if has_matching_actions(group_actions):
                     portlikes = filter_out_grouped_ports(
-                            portlikes,
-                            cast(list[base.GroupAndAttachPorts], new_actions))
+                        portlikes, group_actions)
+                rendered_actions.extend(group_actions)
 
             # TODO(clif): Support bond_ports?
             case _:
-                new_actions = [base.NotImplementedAction(trait_action,
-                                                         node_uuid,
-                                                         trait_action.action)]
-
-        # NOTE(clif): Ordering of actions is up to the operator.
-        rendered_actions.extend(new_actions)
+                rendered_actions.append(base.NotImplementedAction(
+                    trait_action, node_uuid, trait_action.action))
 
     return rendered_actions
 
@@ -137,8 +139,8 @@ def _plan_attach_portlike(
     vif: base.Vif,
     type_name: str,
     action_func: Callable[[tuple[base.TraitAction, str, str, str]],
-                          base.RenderedAction]
-) -> list[base.RenderedAction]:
+                          base.AttachAction]
+) -> list[base.AttachAction] | list[base.NoMatch]:
     """Mainly called by plan_netwrok to determine which portlikes to attach"""
     actions = []
     for (portlike, network) in itertools.product(node_portlikes,
@@ -173,11 +175,12 @@ def _plan_attach_portlike(
 
 
 def _plan_group_and_attach_ports(
-        trait_action: base.TraitAction,
-        node_uuid: str,
-        node_ports: list[base.Port],
-        node_networks: list[base.Network],
-        vif: base.Vif) -> list[base.RenderedAction]:
+    trait_action: base.TraitAction,
+    node_uuid: str,
+    node_ports: list[base.Port],
+    node_networks: list[base.Network],
+    vif: base.Vif
+) -> list[base.GroupAndAttachPorts] | list[base.NoMatch]:
     """Called by plan_network to handle group_and_attach_ports actions"""
     matched_ports: list [base.Port] = []
 
