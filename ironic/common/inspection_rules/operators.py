@@ -255,9 +255,11 @@ class MatchesOperator(ReOperator):
 
     def __call__(self, task, value, regex):
         self.validate_regex(regex)
-        if regex[-1] != '$':
-            regex += '$'
-        return re.match(regex, str(value)) is not None
+        # Use fullmatch rather than anchoring the pattern with '$': '|'
+        # binds loosest, so an appended anchor would bind only the last
+        # branch, leaving 'foo|bar' to match 'foobaz'. fullmatch also
+        # covers the empty pattern, which has no last character to test.
+        return re.fullmatch(regex, str(value)) is not None
 
 
 class ContainsOperator(ReOperator):

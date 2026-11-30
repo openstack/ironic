@@ -453,6 +453,32 @@ class TestOperators(TestInspectionRules):
                 eq_op, task, values="not-a-list"
             )
 
+    def test_matches_operator_anchors_whole_value(self):
+        """matches must compare the whole value, including alternations."""
+        matches_op = inspection_rules.operators.MatchesOperator()
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            # Each branch of an alternation is anchored at both ends.
+            self.assertTrue(matches_op(task, value='foo', regex='foo|bar'))
+            self.assertTrue(matches_op(task, value='bar', regex='foo|bar'))
+            self.assertFalse(matches_op(task, value='foobaz',
+                                        regex='foo|bar'))
+            self.assertFalse(matches_op(task, value='bazbar',
+                                        regex='foo|bar'))
+            # A pattern the caller already anchored keeps working.
+            self.assertTrue(matches_op(task, value='foo', regex='foo$'))
+            # A trailing escaped dollar is a literal, not an anchor.
+            self.assertTrue(matches_op(task, value='price$',
+                                       regex=r'price\$'))
+            self.assertFalse(matches_op(task, value='priceX',
+                                        regex=r'price\$'))
+
+    def test_matches_operator_empty_regex(self):
+        """An empty pattern is valid and must not raise."""
+        matches_op = inspection_rules.operators.MatchesOperator()
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            self.assertTrue(matches_op(task, value='', regex=''))
+            self.assertFalse(matches_op(task, value='x', regex=''))
+
     def test_oneofoperator_edge_cases(self):
         """Test OneOfOperator with edge cases."""
         with task_manager.acquire(self.context, self.node.uuid) as task:
