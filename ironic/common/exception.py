@@ -1168,11 +1168,6 @@ class TBNNoTraitsApplicableToNode(TraitBasedNetworkingException):
     _msg_fmt = _("No Trait Based Networking traits were found which could "
                  "apply to the node %(node)s.")
 
-class TBNNoPortMatchesFound(TraitBasedNetworkingException):
-    """No matching ports were found when planning the network for this node"""
-    code = http_client.BAD_REQUEST
-    _msg_fmt = _("No matching ports where found when planning the networking "
-                 "for node %(node)s and network %(vif_id)s")
 
 class InvalidContent(Invalid):
     """Invalid or malicious content has been provided to the conductor."""

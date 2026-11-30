@@ -1247,7 +1247,7 @@ class TestNeutronVifPortIDMixin(db_base.DbTestCase):
                         group='conductor')
 
             with task_manager.acquire(self.context, self.node.id) as task:
-                self.assertRaises(exception.TBNNoPortMatchesFound ,
+                self.assertRaises(exception.NoFreePhysicalPorts,
                                   self.interface.vif_attach,
                                   task, vif_info)
 

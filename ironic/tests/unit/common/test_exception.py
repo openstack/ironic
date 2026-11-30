@@ -12,6 +12,7 @@
 # limitations under the License.
 
 
+from http import client as http_client
 import re
 from unittest import mock
 
@@ -73,10 +74,9 @@ class TestIronicException(base.TestCase):
         )
 
 
-class TestTBNNoPortMatchesFound(base.TestCase):
+class TestTBNNoTraitsApplicableToNode(base.TestCase):
 
-    def test_message_is_formatted(self):
-        e = exception.TBNNoPortMatchesFound(node='fake-node',
-                                            vif_id='fake-vif')
+    def test_is_bad_request(self):
+        e = exception.TBNNoTraitsApplicableToNode(node='fake-node')
         self.assertIn('fake-node', str(e))
-        self.assertIn('fake-vif', str(e))
+        self.assertEqual(http_client.BAD_REQUEST, e.code)
