@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Fixes an issue where the ``redfish`` inspect interface could discard node
+    properties set by inspection hooks, for example ``cpus``, when an earlier
+    hook had already saved the node.
