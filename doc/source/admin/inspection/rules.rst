@@ -311,7 +311,7 @@ of all loop iterations are combined:
 * ``any`` (default) - returns ``True`` if any iteration's result is ``True``
 * ``all`` - returns ``True`` only if all iterations' results are ``True``
 * ``first`` - returns the result of the first iteration only, skipping
-  remaining iterations if the first is ``True``
+  the remaining iterations
 * ``last`` - uses only the result from the last iteration, effectively
   ignoring previous iterations
 

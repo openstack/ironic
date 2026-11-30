@@ -479,6 +479,32 @@ class TestOperators(TestInspectionRules):
             self.assertTrue(matches_op(task, value='', regex=''))
             self.assertFalse(matches_op(task, value='x', regex=''))
 
+    def test_multiple_first_uses_first_iteration_only(self):
+        """'first' is the first iteration's result, not 'any' iteration's."""
+        # The first item does not match, a later one does. 'first' must
+        # report the first iteration's result, otherwise it is just 'any'.
+        condition = {
+            'op': 'contains',
+            'args': {'value': '{item}', 'regex': '4'},
+            'loop': ['value5', 'test4'],
+            'multiple': 'first',
+        }
+        op = inspection_rules.operators.ContainsOperator()
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            self.assertFalse(op.check_with_loop(
+                task, condition, self.inventory, self.plugin_data))
+
+            # Ordering reversed, the first iteration matches.
+            condition['loop'] = ['test4', 'value5']
+            self.assertTrue(op.check_with_loop(
+                task, condition, self.inventory, self.plugin_data))
+
+            # 'any' still reports a match regardless of position.
+            condition['loop'] = ['value5', 'test4']
+            condition['multiple'] = 'any'
+            self.assertTrue(op.check_with_loop(
+                task, condition, self.inventory, self.plugin_data))
+
     def test_oneofoperator_edge_cases(self):
         """Test OneOfOperator with edge cases."""
         with task_manager.acquire(self.context, self.node.uuid) as task:
