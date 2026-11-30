@@ -1,0 +1,10 @@
+---
+fixes:
+  - |
+    Fixes creating or updating an inspection rule that uses a plugin-data
+    action saving an extra ``plugin_data`` argument into its ``args``. This
+    is an internal argument filled in at run time, but the API returned it
+    as part of the rule. Rules are now saved as written.
+  - |
+    Fixes the error for an inspection rule with too few arguments being
+    shown as a Python tuple rather than a readable message.

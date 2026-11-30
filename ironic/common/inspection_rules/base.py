@@ -47,9 +47,10 @@ class Base(object):
     def _normalize_list_args(self, required_args, optional_args, op_args):
         """Convert list arguments into dictionary format."""
         if not isinstance(op_args, list):
-            # Initialize required context fields if needed
+            # Initialize required context fields if needed, in a copy:
+            # op_args is the rule's own args.
             if isinstance(op_args, dict) and self.REQUIRES_PLUGIN_DATA:
-                op_args['plugin_data'] = {}
+                op_args = {**op_args, 'plugin_data': {}}
             return op_args
 
         versionutils.report_deprecated_feature(
@@ -59,14 +60,14 @@ class Base(object):
               "dictionary (named-argument) form instead, e.g. "
               "'args: {values: [...]}' rather than 'args: [...]'."))
 
-        # Initialize required context fields if needed
+        # Initialize required context fields if needed, in a copy.
         if self.REQUIRES_PLUGIN_DATA:
-            op_args.append({})
+            op_args = [*op_args, {}]
 
         if len(op_args) < len(required_args):
             missing = [p for p in required_args[len(op_args):]]
-            msg = (_("Not enough arguments provided. Missing: %s"),
-                   ", ".join(missing))
+            msg = (_("Not enough arguments provided. Missing: %s")
+                   % ", ".join(missing))
             raise exception.InspectionRuleValidationFailure(msg)
 
         normalized_args = {name: op_args[i]
