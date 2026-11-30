@@ -20,16 +20,22 @@ IRONIC_DEFAULT_IMAGE_NAME=cirros-${CIRROS_VERSION}-${IRONIC_HW_ARCH}-uec
 
 IRONIC_IMAGE_NAME=${DEFAULT_IMAGE_NAME:-$IRONIC_DEFAULT_IMAGE_NAME}
 
-# Add link to download queue, ignore if already exist.
-# TODO(vsaienko) Move to devstack https://review.opendev.org/420656
+# Add link to download queue, ignore if the file is already queued.
+# DevStack caches and names images by file name, so the same file under
+# another URL (for example the one set by the Tempest base job) would be
+# uploaded to Glance twice.
 function add_image_link {
     local i_link="$1"
-    if ! [[ "$IMAGE_URLS"  =~ "$i_link" ]]; then
-        if [[ -z "$IMAGE_URLS" || "${IMAGE_URLS: -1}" == "," ]]; then
-            IMAGE_URLS+="$i_link"
-        else
-            IMAGE_URLS+=",$i_link"
+    local url
+    for url in ${IMAGE_URLS//,/ }; do
+        if [[ "${url##*/}" == "${i_link##*/}" ]]; then
+            return 0
         fi
+    done
+    if [[ -z "$IMAGE_URLS" || "${IMAGE_URLS: -1}" == "," ]]; then
+        IMAGE_URLS+="$i_link"
+    else
+        IMAGE_URLS+=",$i_link"
     fi
 }
 
@@ -37,8 +43,8 @@ function add_image_link {
 # Do not restrict downloading image only for specific case. Download both disk and uec images.
 # NOTE (vdrok): Here the images are actually pre-cached by devstack, in
 # the files folder, so they won't be downloaded again.
-add_image_link http://download.cirros-cloud.net/${CIRROS_VERSION}/cirros-${CIRROS_VERSION}-${IRONIC_HW_ARCH}-uec.tar.gz
-add_image_link http://download.cirros-cloud.net/${CIRROS_VERSION}/cirros-${CIRROS_VERSION}-${IRONIC_HW_ARCH}-disk.img
+add_image_link https://github.com/cirros-dev/cirros/releases/download/${CIRROS_VERSION}/cirros-${CIRROS_VERSION}-${IRONIC_HW_ARCH}-uec.tar.gz
+add_image_link https://github.com/cirros-dev/cirros/releases/download/${CIRROS_VERSION}/cirros-${CIRROS_VERSION}-${IRONIC_HW_ARCH}-disk.img
 
 export IRONIC_WHOLEDISK_IMAGE_NAME=${IRONIC_WHOLEDISK_IMAGE_NAME:-${IRONIC_IMAGE_NAME/-uec/-disk}}
 # When all fixture URLs are supplied, the DevStack plugin imports the custom
