@@ -3,8 +3,15 @@
     - name: Get tftpd info from journald
       shell: "journalctl -t in.tftpd  > {{ zuul_output_dir }}/logs/tftpd-journal.txt"
       become: yes
-    - name: Get tftpd info from journald
-      shell: "ls -laR /opt/stack/data/ironic/tftpboot /opt/stack/data/ironic/httpboot > {{ zuul_output_dir }}/logs/ironic-files.txt"
+    - name: Get Ironic boot file information when available
+      shell: |
+        for path in /opt/stack/data/ironic/tftpboot /opt/stack/data/ironic/httpboot; do
+          if [ -e "$path" ]; then
+            ls -laR "$path"
+          else
+            echo "$path does not exist on this job"
+          fi
+        done > "{{ zuul_output_dir }}/logs/ironic-files.txt"
       become: yes
     - name: Get network connection information for ironic process
       shell: "netstat -apn  > {{ zuul_output_dir }}/logs/post-job-network-connections.txt"
