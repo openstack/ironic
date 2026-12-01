@@ -1198,6 +1198,17 @@
         s-object: True
         s-proxy: True
 
+# Hopefully used on library integration testing
+- job:
+    name: ironic-tempest-bios-ipmi-autodetect-tips
+    description: |
+      Test to enable latest library testing with the same base job.
+    parent: ironic-tempest-bios-ipmi-autodetect
+    # This causes openstacksdk to be installed *from* git as running
+    # in the job configuration.
+    required-projects:
+      - opendev.org/openstack/openstacksdk
+
 - job:
     name: ironic-tempest-uefi-redfish-vmedia-4k
     description: |
