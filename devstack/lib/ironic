@@ -3120,15 +3120,36 @@ function provide_nodes {
 
     local attempt
     for attempt in $(seq 1 $IRONIC_CLEANING_ATTEMPTS); do
-        local available
-        available=$(openstack --os-cloud $IRONIC_OS_CLOUD baremetal node list --provision-state available -f value -c UUID)
+        local states
+        states=$(openstack --os-cloud $IRONIC_OS_CLOUD baremetal node list -f value -c uuid -c provision_state)
 
         local nodes_not_finished=
+        local nodes_failed=
+        local node_state
         for node_id in $nodes; do
-            if ! echo $available | grep -q $node_id; then
-                nodes_not_finished+=" $node_id"
-            fi
+            node_state=$(echo "$states" | awk -v id="$node_id" '$1 == id {$1 = ""; sub(/^ /, ""); print}')
+            case "$node_state" in
+                available)
+                    ;;
+                "clean failed")
+                    nodes_failed+=" $node_id"
+                    ;;
+                *)
+                    nodes_not_finished+=" $node_id"
+                    ;;
+            esac
         done
+
+        # NOTE: Fail fast rather than waiting out IRONIC_CLEANING_TIMEOUT,
+        # a node in "clean failed" will never become available on its own.
+        if [[ "$nodes_failed" != "" ]]; then
+            local last_error
+            for node_id in $nodes_failed; do
+                last_error=$(openstack --os-cloud $IRONIC_OS_CLOUD baremetal node show $node_id -f value -c last_error)
+                echo "Node $node_id failed cleaning: ${last_error:-<last_error is empty, see ironic-conductor logs>}"
+            done
+            die $LINENO "Some nodes failed cleaning: $nodes_failed"
+        fi
 
         nodes=$nodes_not_finished
         if [[ "$nodes" == "" ]]; then
@@ -3136,7 +3157,8 @@ function provide_nodes {
         fi
 
         echo "Waiting for nodes to become available: $nodes"
-        echo "Currently available: $available"
+        echo "Current provision states:"
+        echo "$states"
         sleep $IRONIC_CLEANING_DELAY
     done
 
