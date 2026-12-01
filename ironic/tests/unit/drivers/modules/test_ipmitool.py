@@ -3504,6 +3504,32 @@ class IPMIToolDriverTestCase(Base):
             mock.call(self.info, "raw 0x00 0x08 0x05 0xa0 0x04 0x00 0x00 0x00")
         ]
         mock_exec.assert_has_calls(mock_calls)
+        self.assertNotIn(
+            mock.call(self.info, "raw 0x00 0x08 0x04 0x01 0x01"),
+            mock_exec.call_args_list)
+
+    @mock.patch.object(boot_mode_utils, 'get_boot_mode_for_deploy',
+                       autospec=True)
+    @mock.patch.object(ipmi, '_exec_ipmitool', autospec=True)
+    def test_management_interface_set_boot_device_uefi_ack_rejected(
+            self, mock_exec, mock_boot_mode):
+        mock_boot_mode.return_value = 'uefi'
+        properties = self.node.properties
+        properties['vendor'] = 'supermicro'
+        self.node.properties = properties
+        self.node.save()
+
+        def _exec(info, cmd, *args, **kwargs):
+            if cmd == "raw 0x00 0x08 0x04 0x01 0x01":
+                raise processutils.ProcessExecutionError()
+            return [None, None]
+
+        mock_exec.side_effect = _exec
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            self.management.set_boot_device(task, boot_devices.PXE)
+
+        mock_exec.assert_called_with(
+            self.info, "raw 0x00 0x08 0x05 0xa0 0x04 0x00 0x00 0x00")
 
     @mock.patch.object(boot_mode_utils, 'get_boot_mode_for_deploy',
                        autospec=True)
@@ -3521,6 +3547,9 @@ class IPMIToolDriverTestCase(Base):
             mock.call(self.info, "raw 0x00 0x08 0x05 0xe0 0x04 0x00 0x00 0x00")
         ]
         mock_exec.assert_has_calls(mock_calls)
+        self.assertNotIn(
+            mock.call(self.info, "raw 0x00 0x08 0x04 0x01 0x01"),
+            mock_exec.call_args_list)
 
     @mock.patch.object(boot_mode_utils, 'get_boot_mode_for_deploy',
                        autospec=True)
@@ -3538,6 +3567,7 @@ class IPMIToolDriverTestCase(Base):
                                             persistent=True)
         mock_calls = [
             mock.call(self.info, "raw 0x00 0x08 0x03 0x08"),
+            mock.call(self.info, "raw 0x00 0x08 0x04 0x01 0x01"),
             mock.call(self.info, "raw 0x00 0x08 0x05 0xe0 "
                                  "0x24 0x00 0x00 0x00")
         ]
@@ -3559,6 +3589,7 @@ class IPMIToolDriverTestCase(Base):
                                             persistent=False)
         mock_calls = [
             mock.call(self.info, "raw 0x00 0x08 0x03 0x08"),
+            mock.call(self.info, "raw 0x00 0x08 0x04 0x01 0x01"),
             mock.call(self.info, "raw 0x00 0x08 0x05 0xa0 "
                                  "0x24 0x00 0x00 0x00")
         ]
