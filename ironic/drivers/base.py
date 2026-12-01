@@ -27,6 +27,7 @@ import inspect
 import json
 import os
 from typing import Any
+from typing import NotRequired
 from typing import TYPE_CHECKING
 from typing import TypedDict
 
@@ -45,7 +46,40 @@ LOG = logging.getLogger(__name__)
 RAID_CONFIG_SCHEMA = os.path.join(os.path.dirname(__file__),
                                   'raid_config_schema.json')
 
-RAID_APPLY_CONFIGURATION_ARGSINFO = {
+class BaseStep(TypedDict):
+    step: str
+    priority: int
+    interface: str
+    args: NotRequired[dict[str, Any]]
+
+
+class ArgInfo(TypedDict):
+    description: str
+    required: NotRequired[bool]
+
+
+class _StepWithAbortAndArgsinfo(TypedDict):
+    abortable: bool
+    argsinfo: dict[str, ArgInfo] | None
+
+
+class CleanStep(BaseStep, _StepWithAbortAndArgsinfo):
+    requires_ramdisk: bool
+
+
+class DeployStep(BaseStep, _StepWithAbortAndArgsinfo):
+    pass
+
+
+class VerifyStep(BaseStep):
+    pass
+
+
+class ServiceStep(BaseStep, _StepWithAbortAndArgsinfo):
+    requires_ramdisk: bool
+
+
+RAID_APPLY_CONFIGURATION_ARGSINFO: dict[str, ArgInfo] = {
     "raid_config": {
         "description": "The RAID configuration to apply.",
         "required": True,
@@ -201,47 +235,6 @@ class BareDriver(object):
 
 ALL_INTERFACES = set(BareDriver().all_interfaces)
 """Constant holding all known interfaces."""
-
-
-# TODO(cardoe): simplify this with Required and NoRequired when we
-# have Python 3.11 as our minimum version
-class _BaseStepRequired(TypedDict):
-    step: str
-    priority: int
-    interface: str
-
-
-class BaseStep(_BaseStepRequired, total=False):
-    args: dict[str, Any]
-
-
-class _ArgInfoRequired(TypedDict):
-    description: str
-
-
-class ArgInfo(_ArgInfoRequired, total=False):
-    required: bool
-
-
-class _StepWithAbortAndArgsinfo(TypedDict):
-    abortable: bool
-    argsinfo: dict[str, ArgInfo] | None
-
-
-class CleanStep(BaseStep, _StepWithAbortAndArgsinfo):
-    requires_ramdisk: bool
-
-
-class DeployStep(BaseStep, _StepWithAbortAndArgsinfo):
-    pass
-
-
-class VerifyStep(BaseStep):
-    pass
-
-
-class ServiceStep(BaseStep, _StepWithAbortAndArgsinfo):
-    requires_ramdisk: bool
 
 
 @dataclasses.dataclass(frozen=True)

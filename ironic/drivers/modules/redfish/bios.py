@@ -46,7 +46,7 @@ _REQUESTED_BIOS_ATTRS = 'requested_bios_attrs'
 
 class RedfishBIOS(base.BIOSInterface):
 
-    _APPLY_CONFIGURATION_ARGSINFO = {
+    _APPLY_CONFIGURATION_ARGSINFO: dict[str, base.ArgInfo] = {
         'settings': {
             'description': (
                 'A list of BIOS settings to be applied'

@@ -80,7 +80,7 @@ def _name(value):
 
 class RedfishFirmware(base.FirmwareInterface):
 
-    _FW_SETTINGS_ARGSINFO = {
+    _FW_SETTINGS_ARGSINFO: dict[str, base.ArgInfo] = {
         'settings': {
             'description': (
                 'A list of dicts with firmware components to be updated'

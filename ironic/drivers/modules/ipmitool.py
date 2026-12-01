@@ -1468,7 +1468,7 @@ class VendorPassthru(base.VendorInterface):
     def __init__(self):
         _constructor_checks(driver=self.__class__.__name__)
 
-    _send_raw_step_args = {
+    _send_raw_step_args: dict[str, base.ArgInfo] = {
         'raw_bytes': {
             'description': (
                 'A string of raw bytes to convey the request to transmit '

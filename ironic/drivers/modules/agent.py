@@ -76,7 +76,7 @@ OPTIONAL_PROPERTIES = {
                                '"http" and "local". Optional.'),
 }
 
-_RAID_APPLY_CONFIGURATION_ARGSINFO = {
+_RAID_APPLY_CONFIGURATION_ARGSINFO: dict[str, base.ArgInfo] = {
     "raid_config": {
         "description": "The RAID configuration to apply.",
         "required": True,
@@ -1177,6 +1177,7 @@ class AgentRAID(base.RAIDInterface):
             one root volume or if node.properties['capabilities'] is malformed.
         :raises: IronicException, if clean_result couldn't be found within
             the 'command' argument passed.
+        :returns: None
         """
         try:
             if task.node.provision_state == states.DEPLOYWAIT:
