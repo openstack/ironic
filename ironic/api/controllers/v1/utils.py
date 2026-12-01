@@ -544,8 +544,8 @@ def is_path_updated(patch, path):
     :returns: True if path or subpath being patched, False otherwise.
     """
     path = path.rstrip('/')
-    for p in patch:
-        return p['path'] == path or p['path'].startswith(path + '/')
+    return any(p['path'] == path or p['path'].startswith(path + '/')
+               for p in patch)
 
 
 def allow_node_logical_names():
