@@ -1,0 +1,13 @@
+#!/bin/bash
+
+set -eu
+
+# Ironic creates this labeled partition for the flavor's ephemeral disk.
+# Mount it in the guest so partition-image Tempest coverage can validate it.
+mkdir -p /mnt
+touch /etc/fstab
+
+fstab_entry='LABEL=ephemeral0 /mnt ext4 defaults,nofail 0 2'
+if ! grep -Fqx "$fstab_entry" /etc/fstab; then
+    printf '%s\n' "$fstab_entry" >> /etc/fstab
+fi
