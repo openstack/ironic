@@ -681,6 +681,8 @@ class NeutronVIFPortIDMixin(VIFPortIDMixin):
         :raises: PortgroupPhysnetInconsistent if one of the node's portgroups
                  has ports which are not all assigned the same physical
                  network.
+        :raises: TBNNoTraitsApplicableToNode if no trait applies to the node
+                 and the default trait is disabled.
 
         """
         applicable_traits = plan.filter_traits_for_node(task.node,
@@ -689,16 +691,9 @@ class NeutronVIFPortIDMixin(VIFPortIDMixin):
         if len(applicable_traits) == 0:
             if CONF.conductor.trait_based_networking_enable_default_trait:
                 applicable_traits = [tbn_defaults.default_network_trait()]
-            elif CONF.conductor.trait_based_networking_raise_when_no_match:
+            else:
                 raise exception.TBNNoTraitsApplicableToNode(
                         node=task.node.uuid)
-            else:
-                LOG.warning(('_vif_attach_tbn: No applicable traits found '
-                             'for node %(node)s. Trait Based Networking '
-                             'unable to plan networking actions without '
-                             'any traits.'),
-                            {'node': task.node.uuid})
-                return
 
         client = neutron.get_client(context=task.context)
         try:
@@ -710,21 +705,13 @@ class NeutronVIFPortIDMixin(VIFPortIDMixin):
             actions = plan.plan_vif_attach(applicable_traits, task, vif_info)
 
             if len(actions) == 0 or plan.all_no_match(actions):
-                if CONF.conductor.trait_based_networking_raise_when_no_match:
-                    LOG.warning('No Trait Based Networking trait matched a '
-                                'port or portgroup of node %(node)s to '
-                                'attach VIF %(vif)s to.',
-                                {'node': task.node.uuid,
-                                 'vif': vif_info['id']})
-                    # NOTE: The same error as when Trait Based Networking
-                    # is not enabled and no port or portgroup is free.
-                    raise exception.NoFreePhysicalPorts(vif=vif_info['id'])
-                else:
-                    LOG.warning(('_vif_attach_tbn: No trait generated '
-                                 'networking actions to apply or ports to '
-                                 'attach to the node %(node)s.'),
-                                {'node': task.node.uuid})
-                    return
+                LOG.warning('No Trait Based Networking trait matched a '
+                            'port or portgroup of node %(node)s to attach '
+                            'VIF %(vif)s to.',
+                            {'node': task.node.uuid, 'vif': vif_info['id']})
+                # NOTE: The same error as when Trait Based Networking is
+                # not enabled and no port or portgroup is free.
+                raise exception.NoFreePhysicalPorts(vif=vif_info['id'])
 
             # NOTE(clif) Filter out any no matches, there will be some actual
             # actions left over.

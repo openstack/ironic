@@ -1,0 +1,9 @@
+---
+upgrade:
+  - |
+    The ``[conductor]trait_based_networking_raise_when_no_match`` option has
+    been removed. A VIF attach request for which Trait Based Networking
+    finds no applicable trait, or no matching port or portgroup, now always
+    fails. Previously, setting the option to ``False`` made such a request
+    succeed without attaching the VIF to anything, which is not possible
+    when Trait Based Networking is not enabled.
