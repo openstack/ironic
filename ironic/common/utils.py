@@ -1183,7 +1183,7 @@ def check_iso_path(base_folder, folder, file=None):
     """
     if folder.startswith('/'):
         # If we're here, we were handed the base folder path with a leading /.
-        # Any caller of this method should pre-emptively strip it.
+        # Any caller of this method should preemptively strip it.
         raise exception.InvalidContent()
 
     target_folder = os.path.join(base_folder, folder)

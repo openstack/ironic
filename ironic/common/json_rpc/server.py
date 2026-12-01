@@ -179,7 +179,7 @@ class WSGIService(wsgi_service.BaseWSGIService):
         if expected:
             LOG.debug('RPC error %s: %s', cls.__name__, exc)
         else:
-            LOG.exception('Unexpected RPC exception %s', cls.__name__)
+            LOG.error('Unexpected RPC exception %s', cls.__name__)
 
         response = {
             "jsonrpc": "2.0",

@@ -2,7 +2,7 @@
 fixes:
   - |
     Fixes connection caching issues with Redfish BMCs where AccessErrors were
-    previously not disqualifying the cached connection from being re-used.
+    previously not disqualifying the cached connection from being reused.
     Ironic will now explicitly open a new connection instead of using the
     previous connection in the cache. Under normal circumstances, the
     ``sushy`` redfish library would detect and refresh sessions,

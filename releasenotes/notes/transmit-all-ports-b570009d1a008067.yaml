@@ -16,4 +16,4 @@ fixes:
   - |
     Fixes an issue during provisioning network attachment where
     neutron ports were being created with the same data structure
-    being re-used.
+    being reused.
