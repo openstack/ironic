@@ -516,7 +516,11 @@ IRONIC_PROVISION_SEGMENTATION_ID=${IRONIC_PROVISION_SEGMENTATION_ID:-}
 
 # NOTE(TheJulia): Some silly logic to help make multinode work because conductors
 # refer to themselves and in this case we're running multiple conductors.
-SUBNODE_FINAL="2"
+# The final octet/hextet must never be 1 (the provision subnet gateway) or
+# 2 (IRONIC_PROVISION_PRIMARY_IP), otherwise a subnode shares an address with
+# the primary on brbm and requests for the primary's HTTP server (e.g. virtual
+# media ISOs) are answered by the subnode's own Apache instead.
+SUBNODE_FINAL="3"
 # For nodes, there is a relative order, so when we have a subnode, we use
 # this value to try and track which would be appropriate.
 SUBNODE_ID=""
@@ -525,10 +529,10 @@ if [ -f /etc/devstack-host ]; then
     # of hostnames, and should then be mapped out with as many nodes
     # required.
     if $(grep -qi compute0 /etc/devstack-host); then
-        SUBNODE_FINAL="2"
+        SUBNODE_FINAL="3"
         SUBNODE_ID="1"
     elif $(grep -qi compute1 /etc/devstack-host); then
-        SUBNODE_FINAL="3"
+        SUBNODE_FINAL="4"
         SUBNODE_ID="2"
     fi
 fi
