@@ -1,0 +1,18 @@
+---
+security:
+  - |
+    A runbook specified in ``driver_info[cleaning_runbook]`` is no longer
+    silently ignored if the configuration doesn't allow runbooks at all or
+    runbooks from the node. Cleaning fails in this case now.
+
+    The same check runs during the ``deploy`` interface validation.
+upgrade:
+  - |
+    The ``driver_info[cleaning_runbook]`` setting used to be silently ignored
+    if runbooks from node are disallowed by configuration. This is now a
+    validation and cleaning failure. If you have nodes configured this way,
+    you need to either remove the ``cleaning_runbook`` field from
+    ``driver_info`` or allow runbooks from nodes::
+
+      automated_cleaning_step_source = hybrid
+      automated_cleaning_runbook_from_node = True
