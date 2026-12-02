@@ -21,6 +21,7 @@ https://www.jsonrpc.org/specification. Main differences:
 
 import json
 import logging
+from typing import Any, Protocol
 from wsgiref.types import WSGIApplication
 
 from keystonemiddleware import auth_token
@@ -35,6 +36,7 @@ from ironic.common import exception
 from ironic.common.i18n import _
 from ironic.common import wsgi_service
 from ironic.conf import json_rpc
+from ironic.objects import base as objects_base
 
 CONF = cfg.CONF
 LOG = logging.getLogger(__name__)
@@ -94,11 +96,26 @@ class EmptyContext:
         return self.__dict__.copy()
 
 
+class _Manager(Protocol):
+    def prepare_host(self) -> None:
+        ...
+
+
+class _Context(Protocol):
+    def to_dict(self) -> dict[str, Any]:
+        ...
+
+
 class WSGIService(wsgi_service.BaseWSGIService):
     """Provides ability to launch JSON RPC as a WSGI application."""
 
-    def __init__(self, manager, serializer, context_class=EmptyContext,
-                 conf_group: str = 'json_rpc'):
+    def __init__(
+        self,
+        manager: _Manager,
+        serializer: objects_base.IronicObjectSerializer,
+        context_class: type[_Context] = EmptyContext,
+        conf_group: str = 'json_rpc',
+    ) -> None:
         """Create a JSON RPC service.
 
         :param manager: Object from which to expose methods.

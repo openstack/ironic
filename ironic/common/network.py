@@ -18,6 +18,7 @@ from oslo_log import log
 
 from ironic.common import exception
 from ironic.common import states
+from ironic import objects
 
 LOG = log.getLogger(__name__)
 
@@ -49,7 +50,9 @@ class NetType(Enum):
         return f"{self!s}_vif_port_id"
 
 
-def record_vif(ironic_port, net_type: NetType, vif_id: str):
+def record_vif(
+    ironic_port: objects.Port, net_type: NetType, vif_id: str
+) -> None:
     """Record a VIF that is attached to a baremetal port.
 
     :param ironic_port: the baremetal Port object to record the VIF on.
@@ -58,12 +61,15 @@ def record_vif(ironic_port, net_type: NetType, vif_id: str):
     :param vif_id: ID of the VIF.
     """
     internal_info = ironic_port.internal_info
+    assert internal_info is not None, 'programmer error'
     internal_info[net_type.vif_key] = vif_id
     ironic_port.internal_info = internal_info
     ironic_port.save()
 
 
-def forget_vif(ironic_port, net_type: NetType, vif_id: str) -> bool:
+def forget_vif(
+    ironic_port: objects.Port, net_type: NetType, vif_id: str
+) -> bool:
     """Remove the record of a VIF attached to a baremetal port.
 
     :param ironic_port: the baremetal Port object to remove the VIF from.
@@ -73,6 +79,8 @@ def forget_vif(ironic_port, net_type: NetType, vif_id: str) -> bool:
     :returns: True if the record matched and was removed, False otherwise.
     """
     internal_info = ironic_port.internal_info
+    if internal_info is None:
+        return False
     if internal_info.get(net_type.vif_key) != vif_id:
         return False
     del internal_info[net_type.vif_key]

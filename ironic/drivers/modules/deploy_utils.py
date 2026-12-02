@@ -1880,14 +1880,15 @@ def prepare_agent_boot(task):
     task.driver.boot.prepare_ramdisk(task, deploy_opts)
 
 
-def is_ramdisk_disabled(node) -> bool:
+def is_ramdisk_disabled(node: objects.Node) -> bool:
     """Check if the ramdisk (IPA) is disabled for the node."""
+    internal_info = node.driver_internal_info
+    assert internal_info is not None, 'programmer error'
+
     if node.provision_state in [states.CLEANING, states.CLEANWAIT]:
-        return bool(node.driver_internal_info.get(
-            'cleaning_disable_ramdisk'))
+        return bool(internal_info.get('cleaning_disable_ramdisk'))
     elif node.provision_state in [states.SERVICING, states.SERVICEWAIT]:
-        return bool(node.driver_internal_info.get(
-            'service_disable_ramdisk'))
+        return bool(internal_info.get('service_disable_ramdisk'))
     else:
         return False
 

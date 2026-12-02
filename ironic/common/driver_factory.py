@@ -23,7 +23,7 @@ from ironic.common import exception
 from ironic.common.i18n import _
 from ironic.conf import CONF
 from ironic.drivers import base as driver_base
-
+from ironic.drivers import hardware_type
 
 LOG = log.getLogger(__name__)
 
@@ -73,9 +73,11 @@ def _attach_interfaces_to_driver(bare_driver, node, hw_type):
         setattr(bare_driver, iface, impl)
 
 
-def get_interface(hw_type,
-                  interface_type,
-                  interface_name) -> driver_base.BaseInterface:
+def get_interface(
+    hw_type: hardware_type.AbstractHardwareType,
+    interface_type: str,
+    interface_name: str,
+) -> driver_base.BaseInterface:
     """Get interface implementation instance.
 
     For hardware types also validates compatibility.
