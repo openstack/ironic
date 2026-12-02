@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    Fixes an issue with the classic grub network boot PXE template where
+    a BOOTIF value was not set on the command line for a booting ramdisk.
+    Depending on the running configuration, this could result in the port
+    utilized to network boot the node having it's ``pxe_enabled`` value
+    unset. The default template has been updated as a result and a short
+    troubleshooting document change has been added as well.
