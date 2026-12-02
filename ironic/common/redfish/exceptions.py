@@ -19,7 +19,7 @@
 class RedfishError(Exception):
     """Base exception for Redfish client errors."""
 
-    message = None
+    message: str
 
     def __init__(self, **kwargs):
         if self.message and kwargs:
