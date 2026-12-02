@@ -21,7 +21,7 @@ https://www.jsonrpc.org/specification. Main differences:
 
 import json
 import logging
-from typing import TYPE_CHECKING
+from wsgiref.types import WSGIApplication
 
 from keystonemiddleware import auth_token
 from oslo_config import cfg
@@ -35,10 +35,6 @@ from ironic.common import exception
 from ironic.common.i18n import _
 from ironic.common import wsgi_service
 from ironic.conf import json_rpc
-
-if TYPE_CHECKING:
-    from _typeshed.wsgi import WSGIApplication
-
 
 CONF = cfg.CONF
 LOG = logging.getLogger(__name__)
