@@ -1942,6 +1942,9 @@ def node_sanitize(node, fields, cdict=None,
         node['driver_internal_info'] = strutils.mask_dict_password(
             node['driver_internal_info'], "******")
 
+    if not show_driver_secrets:
+        _sanitize_node_steps(node)
+
     if 'provision_state' in node_keys:
         # Update legacy state data for provision state, but only if
         # the key is present.
@@ -1986,6 +1989,47 @@ def _node_sanitize_extended(node, node_keys, target_dict, cdict):
         node['driver_internal_info'] = {
             'content': '** Redacted - Requires baremetal:node:get:'
                        'driver_internal_info permission. **'}
+
+
+def _sanitize_node_steps(node):
+    """Mask secret step arguments in a node's steps.
+
+    This covers the current step fields and, in driver_internal_info, the
+    pending steps and the steps cached from the agent. mask_dict_password()
+    only looks inside lists from oslo.utils 10.1.0 on, so the lists of steps
+    are sanitized here as well. The steps are shared with the node object, so
+    each one is replaced with a shallow copy; step_sanitize() replaces the
+    copy's args with a new dict.
+    """
+    internal_info = node.get('driver_internal_info')
+    if internal_info:
+        for step_type in ('clean', 'deploy', 'service'):
+            key = '%s_steps' % step_type
+            if isinstance(internal_info.get(key), list):
+                internal_info[key] = _sanitize_step_list(internal_info[key])
+            # The agent's steps are cached as {interface: [step, ...]}.
+            key = 'agent_cached_%s_steps' % step_type
+            if isinstance(internal_info.get(key), dict):
+                internal_info[key] = {
+                    interface: _sanitize_step_list(steps)
+                    for interface, steps in internal_info[key].items()}
+    for key in ('clean_step', 'deploy_step', 'service_step'):
+        if node.get(key):
+            node[key] = dict(node[key])
+            api_utils.step_sanitize(node[key])
+
+
+def _sanitize_step_list(steps):
+    """Return a list of masked copies of the steps in a list of steps."""
+    if not isinstance(steps, list):
+        return steps
+    sanitized = []
+    for step in steps:
+        if isinstance(step, dict):
+            step = dict(step)
+            api_utils.step_sanitize(step)
+        sanitized.append(step)
+    return sanitized
 
 
 def _mask_fields(dictionary, fields, secret):
