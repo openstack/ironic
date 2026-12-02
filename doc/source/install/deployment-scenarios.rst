@@ -59,15 +59,15 @@ This makes sense when you need to provision machines without building out an
 OpenStack cloud, or when you are writing automation that drives Ironic
 directly.
 
-The hard constraint is that there is **no multi-tenancy**. One set of
-credentials controls everything. Authentication is handled either by disabling
-it entirely (``noauth``) or using HTTP Basic auth. Standalone can also skip
-the full message queue and use JSON-RPC instead, which removes a significant
-operational dependency. See :doc:`/install/standalone/configure` for both.
-For networking, a flat network is sufficient to get started. If you want
-switch-level automation without Neutron, the
-:doc:`ironic-networking service </install/standalone/networking>` handles
-that without pulling in the rest of OpenStack.
+The hard constraint is that there is **no multi-tenancy on the Ironic level**.
+One set of credentials controls everything. Authentication is handled either by
+disabling it entirely (``noauth``) or using HTTP Basic auth. Standalone can
+also skip the full message queue and use JSON-RPC instead, which removes a
+significant operational dependency. See :doc:`/install/standalone/configure`
+for both.  For networking, a flat network is sufficient to get started. If you
+want switch-level automation without Neutron, the :doc:`ironic-networking
+service </install/standalone/networking>` handles that without pulling in the
+rest of OpenStack.
 
 A standalone deployment can run one or more conductors. A single conductor is
 enough to get started and comfortably handles a smaller fleet; adding
@@ -88,11 +88,13 @@ Two projects build on top of Ironic in this mode and are worth knowing about:
   Ironic. The right choice if your workloads run on Kubernetes and you want
   bare metal nodes to participate in that model.
 
-Both are single-tenant by nature. When you find yourself wanting to give
+Both are single-tenant by nature (although Metal3 is gradually `adding
+multi-tenancy`_ as well). When you find yourself wanting to give
 different teams different levels of access — or wanting to integrate with a
 broader platform — that is the signal to move to the next scenario.
 
 .. _Metal3: http://metal3.io/
+.. _adding multi-tenancy: https://github.com/metal3-io/metal3-docs/blob/main/design/hostclaim-multitenancy.md
 
 .. _deploy-scenarios-openstack-no-nova:
 
@@ -271,21 +273,32 @@ Cloud Administrator
 This person manages the Ironic service itself — policies, conductor groups, and
 service-level configuration — rather than individual nodes. In OpenStack
 deployments they hold a system-scoped ``admin`` role (equivalent to the legacy
-``baremetal_admin``). In standalone mode, this is whoever holds the API
-credentials. In larger deployments the distinction between this role and the
-technician roles above is meaningful; in smaller ones a single person often
-wears all of these hats.
+``baremetal_admin``). In standalone mode, this is whoever installs Ironic.
+
+In larger deployments the distinction between this role and the technician
+roles above is meaningful; in smaller ones a single person often wears all of
+these hats.
 
 Self-Service Project Ownership
 ------------------------------
 
-This role exists in the OpenStack scenarios only. In organizations where
-separate internal groups manage or onboard their own hardware, a project
-administrator may be able to add nodes and then provision, deprovision, and
-configure the nodes their project owns. Nodes are associated with a Keystone
-project through the ``owner`` field: a system administrator can set it, or it is
-populated automatically when a project administrator enrolls their own nodes,
-and the owning project operates from there. See :doc:`/admin/node-multitenancy`.
+In organizations where separate internal groups manage or onboard their own
+hardware, a project administrator may be able to add nodes and then provision,
+deprovision, and configure the nodes their project owns. In the OpenStack case,
+nodes are associated with a Keystone project through the ``owner`` field: a
+system administrator can set it, or it is populated automatically when a
+project administrator enrolls their own nodes, and the owning project operates
+from there. See :doc:`/admin/node-multitenancy`.
+
+Standalone deployments vary: while in Bifrost and similar Ironic-based
+appliances there is project ownership separate from `Cloud Administrator`_,
+Metal3_ makes a strong distinction by using namespaces and Kubernetes RBAC.
+
+When such a distinction is made, there may be no clear hierarchy between Cloud
+Administrator and Infrastructure Owner. The former has authority over wherever
+Ironic is running (a Kubernetes cluster in case of Metal3) and its global
+policies (Kubernetes RBAC and global Ironic configuration), while the latter
+owns the hardware and defines how it is used.
 
 Cloud User
 ----------
@@ -296,8 +309,8 @@ ranging from near-total control to a narrow, policy-bounded slice of a single
 node.
 
 * **Standalone** — there is effectively no separation between the cloud user and
-  the operator. One set of credentials controls everything, so the consumer has
-  near-total control of the hardware.
+  the operator on the Ironic level. One set of credentials controls everything,
+  so the consumer has near-total control of the hardware.
 
 * **OpenStack without Nova** — the user is project-scoped and drives Ironic
   directly with their own Keystone credentials. Depending on how nodes are
