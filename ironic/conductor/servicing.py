@@ -73,13 +73,16 @@ def do_node_service(task, service_steps=None, disable_ramdisk=False):
     try:
         conductor_steps.set_node_service_steps(
             task, disable_ramdisk=disable_ramdisk)
-    except exception.InvalidParameterValue:
+    except exception.InvalidParameterValue as e:
         if disable_ramdisk:
-            # NOTE(janders) raising log severity since this will result
-            # in servicing failure
-            LOG.error('Failed to compose list of service steps for node '
-                      '%s', node.uuid)
-            raise
+            # There is no ramdisk to retry against, so the requested steps
+            # can never be composed. Fail servicing rather than leaving the
+            # node stuck in SERVICING. Nothing has been prepared yet, so
+            # there is nothing to tear down.
+            msg = (_('Failed to compose list of service steps for node '
+                     '%(node)s: %(err)s') % {'node': node.uuid, 'err': e})
+            return utils.servicing_error_handler(task, msg,
+                                                 tear_down_service=False)
         LOG.debug('Unable to compose list of service steps for node %(node)s '
                   'will retry once ramdisk is booted.', {'node': node.uuid})
         ramdisk_needed = True
