@@ -96,11 +96,13 @@ class EmptyContext:
         return self.__dict__.copy()
 
 
+# Our managers don't share a common base class. We need duck typing.
 class _Manager(Protocol):
     def prepare_host(self) -> None:
         ...
 
 
+# EmptyContext is not a subclass of RequestContext. More duck typing.
 class _Context(Protocol):
     def to_dict(self) -> dict[str, Any]:
         ...
