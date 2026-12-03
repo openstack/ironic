@@ -558,6 +558,58 @@ class RedfishManagementTestCase(db_base.DbTestCase):
             # (no retries if there is no POST error and no retry asked for)
             fake_system.set_system_boot_options.assert_called_once()
 
+    @mock.patch('time.sleep', lambda _: None)
+    @mock.patch.object(redfish_utils, 'get_system', autospec=True)
+    def test_set_boot_device_server_error_retry_success(self, mock_get_system):
+        fake_system = mock.Mock()
+        server_error = sushy.exceptions.ServerSideError(
+            'PATCH', 'http://bmc/redfish', mock.MagicMock())
+        fake_system.set_system_boot_options.side_effect = [
+            server_error,
+            None,
+        ]
+        mock_get_system.return_value = fake_system
+
+        with task_manager.acquire(self.context, self.node.uuid,
+                                  shared=False) as task:
+            task.driver.management.set_boot_device(
+                task, boot_devices.PXE, persistent=True)
+
+            self.assertEqual(2,
+                             fake_system.set_system_boot_options.call_count)
+            fake_system.set_system_boot_options.assert_has_calls([
+                mock.call(sushy.BOOT_SOURCE_TARGET_PXE,
+                          enabled=sushy.BOOT_SOURCE_ENABLED_CONTINUOUS,
+                          http_boot_uri=None),
+                mock.call(sushy.BOOT_SOURCE_TARGET_PXE,
+                          enabled=sushy.BOOT_SOURCE_ENABLED_CONTINUOUS,
+                          http_boot_uri=None),
+            ])
+            self.assertNotIn('redfish_boot_device',
+                             task.node.driver_internal_info)
+
+    @mock.patch('time.sleep', lambda _: None)
+    @mock.patch.object(redfish_utils, 'get_system', autospec=True)
+    def test_set_boot_device_server_error_no_fallback(self, mock_get_system):
+        fake_system = mock.Mock()
+        server_error = sushy.exceptions.ServerSideError(
+            'PATCH', 'http://bmc/redfish', mock.MagicMock())
+        fake_system.set_system_boot_options.side_effect = server_error
+        mock_get_system.return_value = fake_system
+
+        with task_manager.acquire(self.context, self.node.uuid,
+                                  shared=False) as task:
+            self.assertRaisesRegex(
+                exception.RedfishError, 'Redfish set boot device',
+                task.driver.management.set_boot_device,
+                task, boot_devices.PXE, persistent=True)
+
+            self.assertEqual(
+                redfish_mgmt.BOOT_OPTIONS_RETRY_ATTEMPTS,
+                fake_system.set_system_boot_options.call_count)
+            self.assertNotIn('redfish_boot_device',
+                             task.node.driver_internal_info)
+
     def test_restore_boot_device(self):
         fake_system = mock.Mock()
         with task_manager.acquire(self.context, self.node.uuid,
@@ -754,6 +806,64 @@ class RedfishManagementTestCase(db_base.DbTestCase):
         def side_effect(force):
             nonlocal attempts
             attempts -= 1
+            if attempts <= 0:
+                fake_system.boot['mode'] = sushy.BOOT_SOURCE_MODE_UEFI
+
+        fake_system = mock.Mock(spec=['boot', 'refresh'],
+                                boot={'mode': sushy.BOOT_SOURCE_MODE_BIOS})
+        fake_system.refresh.side_effect = side_effect
+        with task_manager.acquire(self.context, self.node.uuid,
+                                  shared=False) as task:
+            task.driver.management._wait_for_boot_mode(
+                task, fake_system, boot_modes.UEFI)
+            fake_system.refresh.assert_called_with(force=True)
+            self.assertEqual(3, fake_system.refresh.call_count)
+            mock_power.assert_has_calls([
+                mock.call(task, states.REBOOT),
+                mock.call(task, mock_get_power.return_value),
+            ])
+
+    @mock.patch('time.sleep', lambda _: None)
+    @mock.patch.object(redfish_mgmt.RedfishManagement, '_wait_for_boot_mode',
+                       autospec=True)
+    @mock.patch.object(redfish_utils, 'get_system', autospec=True)
+    def test_set_boot_mode_server_error_retry_success(self, mock_get_system,
+                                                      mock_wait):
+        boot_attribute = {
+            'target': sushy.BOOT_SOURCE_TARGET_PXE,
+            'enabled': sushy.BOOT_SOURCE_ENABLED_CONTINUOUS,
+            'mode': sushy.BOOT_SOURCE_MODE_BIOS,
+        }
+        fake_system = mock.Mock(boot=boot_attribute)
+        server_error = sushy.exceptions.ServerSideError(
+            'PATCH', 'http://bmc/redfish', mock.MagicMock())
+        fake_system.set_system_boot_options.side_effect = [
+            server_error,
+            None,
+        ]
+        mock_get_system.return_value = fake_system
+        with task_manager.acquire(self.context, self.node.uuid,
+                                  shared=False) as task:
+            task.driver.management.set_boot_mode(task, mode=boot_modes.UEFI)
+            self.assertEqual(2,
+                             fake_system.set_system_boot_options.call_count)
+            mock_wait.assert_called_once_with(task.driver.management,
+                                              task, fake_system,
+                                              boot_modes.UEFI)
+
+    @mock.patch('time.sleep', lambda _: None)
+    @mock.patch.object(redfish_power.RedfishPower, 'get_power_state',
+                       autospec=True)
+    @mock.patch.object(manager_utils, 'node_power_action', autospec=True)
+    def test_wait_for_boot_mode_server_error(self, mock_power, mock_get_power):
+        attempts = 3
+
+        def side_effect(force):
+            nonlocal attempts
+            attempts -= 1
+            if attempts >= 2:
+                raise sushy.exceptions.ServerSideError(
+                    'GET', 'http://bmc/redfish', mock.MagicMock())
             if attempts <= 0:
                 fake_system.boot['mode'] = sushy.BOOT_SOURCE_MODE_UEFI
 
@@ -2066,6 +2176,29 @@ class RedfishManagementTestCase(db_base.DbTestCase):
                 task.driver.management.set_secure_boot_state, task, True)
             fake_system.secure_boot.set_enabled.assert_called_once_with(True)
             mock_wait.assert_not_called()
+
+    @mock.patch('time.sleep', lambda _: None)
+    @mock.patch.object(redfish_mgmt.RedfishManagement, '_wait_for_secure_boot',
+                       autospec=True)
+    @mock.patch.object(redfish_utils, 'get_system', autospec=True)
+    def test_set_secure_boot_state_server_error_retry_success(
+            self, mock_get_system, mock_wait):
+        fake_system = mock_get_system.return_value
+        fake_system.secure_boot.enabled = False
+        server_error = sushy.exceptions.ServerSideError(
+            'PATCH', 'http://bmc/redfish', mock.MagicMock())
+        fake_system.secure_boot.set_enabled.side_effect = [
+            server_error,
+            None,
+        ]
+        fake_system.boot = {'mode': sushy.BOOT_SOURCE_MODE_UEFI}
+        with task_manager.acquire(self.context, self.node.uuid,
+                                  shared=False) as task:
+            task.driver.management.set_secure_boot_state(task, True)
+            self.assertEqual(2, fake_system.secure_boot.set_enabled.call_count)
+            mock_wait.assert_called_once_with(task.driver.management,
+                                              task, fake_system.secure_boot,
+                                              True)
 
     @mock.patch.object(redfish_utils, 'get_system', autospec=True)
     def test_set_secure_boot_state_not_implemented(self, mock_get_system):

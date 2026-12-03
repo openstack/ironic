@@ -52,6 +52,8 @@ LOG = log.getLogger(__name__)
 METRICS = metrics_utils.get_metrics_logger(__name__)
 
 BOOT_MODE_CONFIG_INTERVAL = 15
+BOOT_OPTIONS_RETRY_ATTEMPTS = 6
+BOOT_OPTIONS_RETRY_INTERVAL = 15
 
 BOOT_OVERRIDE_ENABLED = 'enabled'
 
@@ -166,6 +168,75 @@ def _bmc_wants_retry(exc):
         LOG.debug('BMC asked for the request to be retried. Error: %s', exc)
     return wants_retry
 
+
+def _log_retry(task, action='modifying boot options'):
+    def _log(retry_state):
+        delay = (
+            retry_state.next_action.sleep
+            if retry_state.next_action else BOOT_OPTIONS_RETRY_INTERVAL)
+        LOG.warning('BMC returned a server error while %(action)s '
+                    'for node %(node)s. Retrying in %(delay)s '
+                    'seconds (attempt %(attempt)d/%(total)d). Error: '
+                    '%(error)s',
+                    {'action': action,
+                     'node': task.node.uuid,
+                     'delay': delay,
+                     'attempt': retry_state.attempt_number,
+                     'total': retry_state.retry_object.stop.max_attempt_number,
+                     'error': retry_state.outcome.exception()})
+    return _log
+
+
+def _set_boot_options(task, system, *args, **kwargs):
+    """Set system boot options with retry on transient server errors.
+
+    Some BMCs (e.g. Dell iDRAC10) temporarily lock Systems/Settings and
+    return HTTP 503 ServiceTemporarilyUnavailable while finalizing BIOS
+    or Secure Boot configuration jobs during POST.
+    """
+    retryer = tenacity.Retrying(
+        retry=tenacity.retry_if_exception_type(
+            sushy.exceptions.ServerSideError),
+        stop=tenacity.stop_after_attempt(BOOT_OPTIONS_RETRY_ATTEMPTS),
+        wait=tenacity.wait_fixed(BOOT_OPTIONS_RETRY_INTERVAL),
+        before_sleep=_log_retry(task, 'modifying boot options'),
+        reraise=True)
+    retryer(system.set_system_boot_options, *args, **kwargs)
+
+
+def _set_secure_boot_state(task, sb, state):
+    """Set secure boot state with retry on transient server errors."""
+    retryer = tenacity.Retrying(
+        retry=tenacity.retry_if_exception_type(
+            sushy.exceptions.ServerSideError),
+        stop=tenacity.stop_after_attempt(BOOT_OPTIONS_RETRY_ATTEMPTS),
+        wait=tenacity.wait_fixed(BOOT_OPTIONS_RETRY_INTERVAL),
+        before_sleep=_log_retry(task, 'setting secure boot state'),
+        reraise=True)
+    retryer(sb.set_enabled, state)
+
+
+def _try_refresh(task, resource, retry=False):
+    """Refresh a Redfish resource, optionally retrying on 5xx errors."""
+    attempts = BOOT_OPTIONS_RETRY_ATTEMPTS if retry else 1
+    retryer = tenacity.Retrying(
+        retry=tenacity.retry_if_exception_type(
+            sushy.exceptions.ServerSideError),
+        stop=tenacity.stop_after_attempt(attempts),
+        wait=tenacity.wait_fixed(BOOT_OPTIONS_RETRY_INTERVAL),
+        before_sleep=_log_retry(task, 'refreshing resource'),
+        reraise=True)
+    try:
+        retryer(resource.refresh, force=True)
+    except sushy.exceptions.ServerSideError as e:
+        LOG.warning('BMC returned a server error while refreshing '
+                    'resource for node %(node)s, ignoring: %(error)s',
+                    {'node': task.node.uuid, 'error': e})
+        return False
+    else:
+        return True
+
+
 def _set_boot_device(task, system, device, persistent=False,
                      http_boot_url=None):
     """An internal routine to set the boot device.
@@ -226,7 +297,9 @@ def _set_boot_device(task, system, device, persistent=False,
         :param exc: An exception instance
         :returns: True if a retry should be attempted, False otherwise
         """
-        return _is_during_post_error(exc) or _bmc_wants_retry(exc)
+        return (isinstance(exc, sushy.exceptions.ServerSideError)
+                or _is_during_post_error(exc)
+                or _bmc_wants_retry(exc))
 
     # Logging callback for retry attempts (closure captures task)
     def _log_post_boot_retry(retry_state):
@@ -278,7 +351,8 @@ def _set_boot_device(task, system, device, persistent=False,
     try:
         _do_set_boot_options()
     except sushy.exceptions.SushyError as e:
-        if enabled == sushy.BOOT_SOURCE_ENABLED_CONTINUOUS:
+        if (enabled == sushy.BOOT_SOURCE_ENABLED_CONTINUOUS
+                and not isinstance(e, sushy.exceptions.ServerSideError)):
             # NOTE(dtantsur): continuous boot device settings have been
             # removed from Redfish, and some vendors stopped supporting
             # it before an alternative was provided. As a work around,
@@ -288,8 +362,9 @@ def _set_boot_device(task, system, device, persistent=False,
                       'persistent boot device on node %(node)s, '
                       'falling back to one-time boot settings',
                       {'error': e, 'node': task.node.uuid})
-            system.set_system_boot_options(
-                device, enabled=sushy.BOOT_SOURCE_ENABLED_ONCE,
+            _set_boot_options(
+                task, system, device,
+                enabled=sushy.BOOT_SOURCE_ENABLED_ONCE,
                 http_boot_uri=http_boot_url)
             LOG.warning('Could not set persistent boot device to '
                         '%(dev)s for node %(node)s, using one-time '
@@ -628,7 +703,8 @@ class RedfishManagement(base.ManagementInterface):
                            'target': current_target
                            })
 
-                system.set_system_boot_options(
+                _set_boot_options(
+                    task, system,
                     mode=desired_mode,
                     enabled=current_enabled,
                     target=current_target
@@ -637,7 +713,7 @@ class RedfishManagement(base.ManagementInterface):
                 LOG.debug('Sending minimal Redfish boot mode '
                           'change for node %(node)s',
                           {'node': task.node.uuid})
-                system.set_system_boot_options(mode=desired_mode)
+                _set_boot_options(task, system, mode=desired_mode)
         except sushy.exceptions.SushyError as e:
             error_msg = (_('Setting boot mode to %(mode)s '
                            'failed for node %(node)s. '
@@ -676,11 +752,11 @@ class RedfishManagement(base.ManagementInterface):
                  '%(value)s', {'node': task.node.uuid, 'value': mode})
 
     def _wait_for_boot_mode(self, task, system, mode):
-        system.refresh(force=True)
-
         # NOTE(dtantsur/janders): at least Dell machines change boot mode via
         # a BIOS configuration job. A reboot is needed to apply it.
-        if system.boot.get(BOOT_OVERRIDE_MODE) == BOOT_MODE_MAP_REV[mode]:
+        if (_try_refresh(task, system, retry=True)
+                and system.boot.get(BOOT_OVERRIDE_MODE)
+                == BOOT_MODE_MAP_REV[mode]):
             LOG.debug('Node %(node)s is already configured with requested '
                       'boot mode %(new_value)s.',
                       {'node': task.node.uuid,
@@ -707,7 +783,7 @@ class RedfishManagement(base.ManagementInterface):
                            'value': BOOT_MODE_MAP_REV[mode],
                            'current': system.boot.get(BOOT_OVERRIDE_MODE)})
                 time.sleep(BOOT_MODE_CONFIG_INTERVAL)
-                system.refresh(force=True)
+                _try_refresh(task, system)
 
             if system.boot.get(BOOT_OVERRIDE_MODE) != BOOT_MODE_MAP_REV[mode]:
                 msg = (_('Timeout reached while waiting for boot mode of '
@@ -2174,7 +2250,7 @@ class RedfishManagement(base.ManagementInterface):
             raise exception.RedfishError(error=msg)
 
         try:
-            sb.set_enabled(state)
+            _set_secure_boot_state(task, sb, state)
         except sushy.exceptions.SushyError as exc:
             msg = (_('Failed to set secure boot state on node %(node)s to '
                      '%(value)s: %(exc)s')
@@ -2190,15 +2266,7 @@ class RedfishManagement(base.ManagementInterface):
         # NOTE(dtantsur): at least Dell machines change secure boot status via
         # a BIOS configuration job. A reboot is needed to apply it.
 
-        def _try_refresh():
-            try:
-                sb.refresh(force=True)
-            except sushy.exceptions.ServerSideError:
-                return False  # sushy already does logging, just return
-            else:
-                return True
-
-        if _try_refresh() and sb.enabled == state:
+        if _try_refresh(task, sb, retry=True) and sb.enabled == state:
             return
 
         LOG.info('Rebooting node %(node)s to change secure boot state to '
@@ -2216,7 +2284,7 @@ class RedfishManagement(base.ManagementInterface):
                     {'node': task.node.uuid, 'value': state,
                      'current': sb.enabled})
                 time.sleep(BOOT_MODE_CONFIG_INTERVAL)
-                _try_refresh()
+                _try_refresh(task, sb)
 
             if sb.enabled != state:
                 msg = (_('Timeout reached while waiting for secure boot state '

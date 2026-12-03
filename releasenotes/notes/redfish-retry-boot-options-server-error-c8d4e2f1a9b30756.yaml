@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    Fixes Redfish boot device, boot mode, and Secure Boot configuration
+    failures on BMCs (such as Dell iDRAC10) that transiently return HTTP 503
+    ``ServerSideError`` while finalizing BIOS or Secure Boot configuration
+    jobs during POST. Boot option and Secure Boot updates now retry on
+    transient ``ServerSideError`` exceptions and avoid erroneously falling
+    back from persistent to one-time boot on server-side errors.
