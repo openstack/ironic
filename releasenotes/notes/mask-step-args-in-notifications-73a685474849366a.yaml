@@ -1,0 +1,8 @@
+---
+security:
+  - |
+    Secret step arguments are now masked in node notifications. This covers
+    the ``clean_step`` and ``deploy_step`` fields and, in the
+    ``driver_internal_info`` of provision state notifications, the pending
+    steps and the steps cached from the agent. This is a preventive change:
+    no existing step accepts a secret argument, but future steps may.

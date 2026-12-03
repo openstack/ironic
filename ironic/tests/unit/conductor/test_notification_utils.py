@@ -218,6 +218,30 @@ class ProvisionNotifyTestCase(tests_base.TestCase):
                          payload.previous_target_provision_state)
         self.assertEqual({'foo': 'baz'}, payload.instance_info)
 
+    def test_mask_secrets_steps(self):
+        step = {'interface': 'management', 'step': 'set_credentials',
+                'args': {'password': 'secret', 'name': 'admin'}}
+        node = obj_utils.get_test_node(
+            self.context, clean_step=step, deploy_step=step,
+            driver_internal_info={
+                'clean_steps': [step],
+                'agent_cached_clean_steps': {'management': [step]}})
+        payload = node_objects.NodeSetProvisionStatePayload(
+            node, 'fake_old', 'fake_old_target', 'fake_event')
+        notification.mask_secrets(payload)
+        masked = {'password': '******', 'name': 'admin'}
+        self.assertEqual(masked, payload.clean_step['args'])
+        self.assertEqual(masked, payload.deploy_step['args'])
+        dii = payload.driver_internal_info
+        self.assertEqual(masked, dii['clean_steps'][0]['args'])
+        self.assertEqual(
+            masked, dii['agent_cached_clean_steps']['management'][0]['args'])
+        # The node itself is left alone.
+        self.assertEqual('secret', node.clean_step['args']['password'])
+        self.assertEqual(
+            'secret',
+            node.driver_internal_info['clean_steps'][0]['args']['password'])
+
     def test_mask_secrets(self):
         test_info = {'configdrive': 'fake_drive', 'image_url': 'fake-url',
                      'some_value': 'fake-value'}
