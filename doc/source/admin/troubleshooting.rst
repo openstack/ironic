@@ -1628,3 +1628,31 @@ after the temporary url timed out. Newer versions of ironic automatically
 add a slightly larger buffer to that window to try and prevent this issue
 from arising under normal conditions, however ideally you should set an
 explicit temporary url duration in your configuration.
+
+I'm using grub to PXE boot, but my machine only PXE booted once?!
+=================================================================
+
+For example, "I was able to inspect, but not clean" coupled with
+"I just found my node's port with ``pxe_enabled`` value set to ``false``"
+
+This is a side-effect of older PXE templates, with the ``pxe`` boot interface
+coupled with ``grub`` for network booting. When inspecting a newly added node,
+Ironic's introspection hook code determines if a port was PXE enabled at boot
+utilizing a ``BOOTIF`` field value being set by the PXE boot loader on the
+command line for the booting ramdisk.
+
+That parallel capability did not exist in the example grub template for quite
+some time, and use of the :oslo.config:option:`inspector.update_pxe_enabled`
+when set to ``true``, can result in the port ``pxe_enabled`` state being set
+to ``false`` after the first inspection of the node, before proceeding to
+cleaning or deployment.
+
+The fix is somewhere in the realm of resetting ``pxe_enabled`` to ``true`` to
+editing your template to inject "BOOTIF=$net_default_mac" on the command line,
+or just setting :oslo.config:option:`inspector.update_pxe_enabled` to
+``false``.
+
+Alternatively, if your using stock templates, consider upgrading Ironic as
+this was previously not in Ironic's default templates because the option
+did not exist in older versions of grub when the templates were initially
+written.
