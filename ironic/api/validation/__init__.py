@@ -38,7 +38,9 @@ def api_version(
     min_version: int | None,
     max_version: int | None = None,
     message: str | None = None,
-    exception_class: type[webob_exc.HTTPException] = webob_exc.HTTPNotFound,
+    exception_class: type[webob_exc.WSGIHTTPException] = (
+        webob_exc.HTTPNotFound
+    ),
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorator for marking lower and upper bounds on API methods.
 
