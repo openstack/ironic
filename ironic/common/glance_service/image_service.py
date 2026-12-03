@@ -14,11 +14,13 @@
 #    under the License.
 
 import collections
+from collections.abc import Callable
 import functools
 import os
 import re
 import sys
 import time
+from typing import Concatenate, ParamSpec, TypeVar
 from urllib import parse as urlparse
 
 from keystoneauth1 import exceptions as ks_exception
@@ -38,11 +40,14 @@ from ironic.common import swift
 from ironic.common import utils
 from ironic.conf import CONF
 
-TempUrlCacheElement = collections.namedtuple('TempUrlCacheElement',
-                                             ['url', 'url_expires_at'])
-
-
 LOG = log.getLogger(__name__)
+
+TempUrlCacheElement = collections.namedtuple(
+    'TempUrlCacheElement', ['url', 'url_expires_at'])
+P = ParamSpec('P')
+R = TypeVar('R')
+
+
 _GLANCE_SESSION = None
 
 # Chunk size for streaming image downloads. This MUST be specified explicitly
@@ -65,10 +70,14 @@ def _translate_image_exception(image_id, exc_value):
     return exc_value
 
 
-def check_image_service(func):
+def check_image_service(
+    func: Callable[Concatenate['GlanceImageService', P], R],
+) -> Callable[Concatenate['GlanceImageService', P], R]:
     """Creates a glance client if doesn't exists and calls the function."""
     @functools.wraps(func)
-    def wrapper(self, *args, **kwargs):
+    def wrapper(
+        self: 'GlanceImageService', /, *args: P.args, **kwargs: P.kwargs
+    ) -> R:
         """Wrapper around methods calls.
 
         :param image_href: href that describes the location of an image

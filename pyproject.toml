@@ -262,6 +262,7 @@ skip = "AUTHORS,ChangeLog,*.pyc,*.inv,*.svg,*.png,*.sample,./doc/build/*,./api-r
 python_version = "3.11"
 disallow_any_generics = true
 disallow_incomplete_defs = true
+disallow_untyped_decorators = true
 # A number of our dependencies ship neither inline types nor stubs. This is
 # outside of our control. This is preferred over ignore_missing_imports since
 # it ensures the dependency is still installed and we therefore benefit from

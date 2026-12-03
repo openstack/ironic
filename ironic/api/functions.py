@@ -16,22 +16,27 @@
 # License for the specific language governing permissions and limitations
 # under the License.
 
+from collections.abc import Callable
 import functools
 import inspect
 import logging
+from typing import ParamSpec, TypeVar
 
 log = logging.getLogger(__name__)
+
+P = ParamSpec('P')
+R = TypeVar('R')
 
 
 def iswsmefunction(f):
     return hasattr(f, '_wsme_definition')
 
 
-def wrapfunc(f):
+def wrapfunc(f: Callable[P, R]) -> Callable[P, R]:
     @functools.wraps(f)
-    def wrapper(*args, **kwargs):
+    def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         return f(*args, **kwargs)
-    wrapper._wsme_original_func = f
+    setattr(wrapper, '_wsme_original_func', f)
     return wrapper
 
 
