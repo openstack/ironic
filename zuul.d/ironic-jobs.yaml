@@ -50,49 +50,6 @@
           - compute0
           - compute1
 
-# Resolute nodesets for migrated host jobs. Retain the Noble multinode nodeset
-# only for the temporary baseline; cross-Sushy remains Noble while pinned to
-# Python 3.12. Keep release-upgrade coverage in a separate change.
-- nodeset:
-    name: ironic-single-node-resolute
-    nodes:
-      - name: controller
-        label: ubuntu-resolute-32GB
-    groups:
-      - name: tempest
-        nodes:
-          - controller
-
-- nodeset:
-    name: ironic-three-node-resolute
-    nodes:
-      - name: controller
-        label: ubuntu-resolute-8GB
-      - name: compute0
-        label: ubuntu-resolute-8GB
-      - name: compute1
-        label: ubuntu-resolute-8GB
-    groups:
-      - name: tempest
-        nodes:
-          - controller
-      - name: compute
-        nodes:
-          - controller
-          - compute0
-          - compute1
-      - name: subnode
-        nodes:
-          - compute0
-          - compute1
-      - name: switch
-        nodes:
-          - controller
-      - name: peers
-        nodes:
-          - compute0
-          - compute1
-
 - job:
     name: ironic-base
     abstract: true
@@ -100,7 +57,7 @@
       Shared DevStack and Tempest parent for Ironic integration jobs. Provides
       the standard bare-metal test environment and common configuration.
     parent: devstack-tempest
-    nodeset: ubuntu-resolute-8GB
+    nodeset: openstack-single-node-noble
     post-run: playbooks/ci-workarounds/get_extra_logging.yaml
     timeout: 10800
     required-projects:
@@ -276,7 +233,7 @@
       Deprecated standalone job. Do not use this as a parent or run it.
       Scheduled for removal.
     parent: ironic-base
-    nodeset: ironic-single-node-resolute
+    nodeset: ironic-single-node-noble
     irrelevant-files:
       - ^.*\.rst$
       - ^api-ref/.*$
@@ -339,7 +296,7 @@
 - job:
     name: ironic-standalone-redfish
     parent: ironic-base
-    nodeset: ironic-single-node-resolute
+    nodeset: ironic-single-node-noble
     description:
       Test ironic standalone configured with redfish hardware type,
       direct, and ansible deploy interfaces, rescue is not enabled.
@@ -399,7 +356,7 @@
     # Or at least, should only run one test.
     name: ironic-standalone-anaconda
     parent: ironic-standalone-redfish
-    nodeset: ubuntu-resolute-8GB
+    nodeset: openstack-single-node-noble
     description:
       Test Ironic with the anaconda deployment interface. If this fails alone,
       check for regressions in the anaconda deployment interface. Also,
@@ -671,7 +628,7 @@
       resource contention with other jobs, causing cross-node
       communication failures or DHCP issues.
     parent: tempest-multinode-full-base
-    nodeset: ironic-three-node-resolute
+    nodeset: ironic-three-node-noble
     pre-run: playbooks/ci-workarounds/pre.yaml
     post-run: playbooks/ci-workarounds/get_extra_logging.yaml
     required-projects:
@@ -851,13 +808,6 @@
           OVS_PHYSICAL_BRIDGE: brbm
 
 - job:
-    name: ironic-tempest-ipa-wholedisk-direct-multinode-noble
-    description: Temporary Noble-hosted multinode baseline during the Resolute
-      host migration. Remove after Resolute coverage is accepted.
-    parent: ironic-tempest-ipa-wholedisk-direct-multinode
-    nodeset: ironic-three-node-noble
-
-- job:
     # NOTE(TheJulia): Compatibility job definition, can be removed
     # once this job name has been removed (or renamed) in other projects.
     name: ironic-tempest-ipa-wholedisk-direct-tinyipa-multinode
@@ -891,7 +841,7 @@
       multiple Ironic shards on a three-node DevStack setup, with automated
       cleaning enabled.
     parent: ironic-tempest-ipa-wholedisk-direct-multinode
-    nodeset: ironic-three-node-resolute
+    nodeset: ironic-three-node-noble
     vars:
       tempest_test_regex: "BaremetalBasicOps"
       devstack_localrc:
@@ -1374,7 +1324,6 @@
       zuul_copy_output:
         '{{ devstack_bases.old }}/ironic-bm-logs': logs
 
-# Keep this non-voting job on Noble while its tox profile is pinned to py312.
 - job:
     name: ironic-cross-sushy
     nodeset: ubuntu-noble
