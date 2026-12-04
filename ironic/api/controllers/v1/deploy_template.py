@@ -14,7 +14,6 @@ from http import client as http_client
 
 from oslo_log import log
 from oslo_utils import uuidutils
-import pecan
 from pecan import rest
 from webob import exc as webob_exc
 
@@ -23,6 +22,7 @@ from ironic.api.controllers import link
 from ironic.api.controllers.v1 import collection
 from ironic.api.controllers.v1 import notification_utils as notify
 from ironic.api.controllers.v1 import utils as api_utils
+from ironic.api.controllers.v1 import versions
 from ironic.api import method
 from ironic.api.schemas.v1 import deploy_template as schema
 from ironic.api import validation
@@ -115,18 +115,12 @@ class DeployTemplatesController(rest.RestController):
 
     invalid_sort_key_list = ['extra', 'steps']
 
-    @pecan.expose()
-    def _route(self, args, request=None):
-        if not api_utils.allow_deploy_templates():
-            msg = _("The API version does not allow deploy templates")
-            if api.request.method == "GET":
-                raise webob_exc.HTTPNotFound(msg)
-            else:
-                raise webob_exc.HTTPMethodNotAllowed(msg)
-        return super(DeployTemplatesController, self)._route(args, request)
-
     @METRICS.timer('DeployTemplatesController.get_all')
     @method.expose()
+    @validation.api_version(
+        versions.MINOR_55_DEPLOY_TEMPLATES,
+        message=_('The API version does not allow deploy templates'),
+    )
     @args.validate(marker=args.name, limit=args.integer, sort_key=args.string,
                    sort_dir=args.string, fields=args.string_list,
                    detail=args.boolean)
@@ -183,6 +177,10 @@ class DeployTemplatesController(rest.RestController):
 
     @METRICS.timer('DeployTemplatesController.get_one')
     @method.expose()
+    @validation.api_version(
+        versions.MINOR_55_DEPLOY_TEMPLATES,
+        message=_('The API version does not allow deploy templates'),
+    )
     @args.validate(template_ident=args.uuid_or_name, fields=args.string_list)
     @validation.request_parameter_schema(schema.show_request_parameter)
     @validation.request_query_schema(schema.show_request_query)
@@ -206,6 +204,11 @@ class DeployTemplatesController(rest.RestController):
     @METRICS.timer('DeployTemplatesController.post')
     @method.expose(status_code=http_client.CREATED)
     @method.body('template')
+    @validation.api_version(
+        versions.MINOR_55_DEPLOY_TEMPLATES,
+        message=_('The API version does not allow deploy templates'),
+        exception_class=webob_exc.HTTPMethodNotAllowed,
+    )
     @args.validate(template=TEMPLATE_VALIDATOR)
     @validation.request_body_schema(schema.create_request_body)
     @validation.response_body_schema(schema.create_response_body)
@@ -237,6 +240,11 @@ class DeployTemplatesController(rest.RestController):
     @METRICS.timer('DeployTemplatesController.patch')
     @method.expose()
     @method.body('patch')
+    @validation.api_version(
+        versions.MINOR_55_DEPLOY_TEMPLATES,
+        message=_('The API version does not allow deploy templates'),
+        exception_class=webob_exc.HTTPMethodNotAllowed,
+    )
     @args.validate(template_ident=args.uuid_or_name, patch=args.patch)
     @validation.request_parameter_schema(schema.update_request_parameter)
     @validation.request_body_schema(schema.update_request_body)
@@ -297,6 +305,11 @@ class DeployTemplatesController(rest.RestController):
 
     @METRICS.timer('DeployTemplatesController.delete')
     @method.expose(status_code=http_client.NO_CONTENT)
+    @validation.api_version(
+        versions.MINOR_55_DEPLOY_TEMPLATES,
+        message=_('The API version does not allow deploy templates'),
+        exception_class=webob_exc.HTTPMethodNotAllowed,
+    )
     @args.validate(template_ident=args.uuid_or_name)
     @validation.request_parameter_schema(schema.delete_request_parameter)
     def delete(self, template_ident):
