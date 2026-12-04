@@ -106,7 +106,9 @@ and the following optional keys:
   action applies. The default minimum is effectively 1.
 * ``params`` - A mapping of options specific to the action. Each action
   defines which keys it accepts, and unrecognized keys are rejected. See
-  `Portgroup Mode and Properties`_ for the ``group_and_attach_ports`` params.
+  `Portgroup Mode and Properties`_ for the ``group_and_attach_ports`` params,
+  and `Binding Profile Params`_ for the params accepted by all attach
+  actions.
 
 Available Actions
 ~~~~~~~~~~~~~~~~~
@@ -115,17 +117,21 @@ The following actions are currently available:
 
 * ``attach_port`` - Attach (port, network) pairs that pass this action's
   filter expression. Only ports are considered; portgroups are never matched
-  by this action.
+  by this action. Binding profile params can optionally be set using
+  ``params``, see `Binding Profile Params`_.
 * ``attach_portgroup`` - Attach (portgroup, network) pairs that pass this
   action's filter expression. Only portgroups are considered; use this action,
-  not ``attach_port``, with filters such as ``port.is_portgroup``.
+  not ``attach_port``, with filters such as ``port.is_portgroup``. Binding
+  profile params can optionally be set using ``params``, see
+  `Binding Profile Params`_.
 * ``group_and_attach_ports`` - Select a set of ports. Create a dynamic
   portgroup comprised of the set of ports. Then attach the newly created
   dynamic portgroup to a suitable network. This action must set a
   ``min_count`` of at least 2. Also note that all ports selected for the
   portgroup must have the same ``physical_network``. The portgroup's ``mode``
   and ``properties`` can optionally be set using ``params``, see
-  `Portgroup Mode and Properties`_.
+  `Portgroup Mode and Properties`_, as can binding profile params, see
+  `Binding Profile Params`_.
 
 Future actions are planned. This document will be updated as they become
 available.
@@ -166,12 +172,64 @@ and values are stored as strings, so ``miimon: 100`` is stored as ``'100'``.
               xmit_hash_policy: layer2+3
 
 .. note::
-    ``params`` is only valid for actions which define params, currently only
-    ``group_and_attach_ports``. Configuration files which set ``params`` on
-    other actions, or which use unrecognized params keys or modes, are
-    rejected during validation.
+    ``params`` is only valid for actions which define params, currently
+    ``attach_port``, ``attach_portgroup`` and ``group_and_attach_ports``.
+    Configuration files which set ``params`` on other actions, or which use
+    unrecognized params keys or modes, are rejected during validation.
 
 .. _kernel documentation on bonding: https://www.kernel.org/doc/Documentation/networking/bonding.txt
+
+Binding Profile Params
+~~~~~~~~~~~~~~~~~~~~~~
+
+The ``attach_port``, ``attach_portgroup`` and ``group_and_attach_ports``
+actions accept the following keys under their ``params`` key. They are
+conveyed to Neutron as part of the ``binding:profile`` of the port bound
+for the VIF (for ``group_and_attach_ports``, the VIF bound for the dynamic
+portgroup), where an ML2 mechanism driver such as
+`networking-generic-switch`_ can act upon them, for example to apply
+switch port QoS settings for RDMA (RoCEv2) networking:
+
+* ``qos_policy`` - The name of a QoS policy-map pre-configured on the
+  switch. Must be a non-empty string.
+* ``priority_flow_control`` - Enables Priority Flow Control (PFC) on the
+  switch port. Must be a boolean.
+* ``storm_control`` - Controls storm control on the switch port. Must be a
+  boolean.
+
+All keys are optional and may be used in any combination. Ironic only
+conveys these settings; whether and how they are applied is up to the ML2
+mechanism driver in use.
+
+.. code-block:: yaml
+
+    CUSTOM_RDMA_ROCE:
+      actions:
+        - action: attach_port
+          filter: >-
+            port.category == 'CUSTOM_RDMA'
+            && network.tags == 'rdma'
+          params:
+            qos_policy: roce-ingress
+            priority_flow_control: true
+            storm_control: false
+
+They may be combined with the ``group_and_attach_ports`` specific params,
+in which case they apply to the dynamic portgroup's VIF:
+
+.. code-block:: yaml
+
+    CUSTOM_BOND_RDMA_ROCE:
+      actions:
+        - action: group_and_attach_ports
+          filter: port.category == 'CUSTOM_RDMA'
+          min_count: 2
+          params:
+            mode: 802.3ad
+            qos_policy: roce-ingress
+            priority_flow_control: true
+
+.. _networking-generic-switch: https://docs.openstack.org/networking-generic-switch/latest/
 
 Example Configuration File
 ~~~~~~~~~~~~~~~~~~~~~~~~~~

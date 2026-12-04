@@ -216,8 +216,45 @@ class TraitBasedNetworkingConfigFileTestCase(base.TestCase):
                  "        mode: 802.3ad\n"),
                 False,
                 [("'CUSTOM_TRAIT_NAME' has an invalid 'attach_port': "
-                  "attach_port has unrecognized params: mode. This action "
-                  "does not take any params.")],
+                  "attach_port has unrecognized params: mode. Valid params "
+                  f"are: {', '.join(tbn_base.ATTACH_PARAMS)}.")],
+            ),
+            SubTestCase(
+                "Valid - attach_port with QoS params",
+                ("CUSTOM_TRAIT_NAME:\n"
+                 "  actions:\n"
+                 "    - action: attach_port\n"
+                 "      filter: port.vendor == 'vendor_string'\n"
+                 "      params:\n"
+                 "        qos_policy: roce-ingress\n"
+                 "        priority_flow_control: true\n"
+                 "        storm_control: false\n"),
+                True,
+                [],
+            ),
+            SubTestCase(
+                "Invalid - attach_port with non-boolean PFC",
+                ("CUSTOM_TRAIT_NAME:\n"
+                 "  actions:\n"
+                 "    - action: attach_port\n"
+                 "      filter: port.vendor == 'vendor_string'\n"
+                 "      params:\n"
+                 "        priority_flow_control: 'yes'\n"),
+                False,
+                [("'CUSTOM_TRAIT_NAME' has an invalid 'attach_port': "
+                  "attach_port priority_flow_control must be a boolean.")],
+            ),
+            SubTestCase(
+                "Invalid - attach_port with empty QoS policy name",
+                ("CUSTOM_TRAIT_NAME:\n"
+                 "  actions:\n"
+                 "    - action: attach_port\n"
+                 "      filter: port.vendor == 'vendor_string'\n"
+                 "      params:\n"
+                 "        qos_policy: ''\n"),
+                False,
+                [("'CUSTOM_TRAIT_NAME' has an invalid 'attach_port': "
+                  "attach_port qos_policy must be a non-empty string.")],
             ),
             SubTestCase(
                 "Invalid - group_and_attach_ports has unknown param",
@@ -231,8 +268,23 @@ class TraitBasedNetworkingConfigFileTestCase(base.TestCase):
                 False,
                 [("'CUSTOM_TRAIT_NAME' has an invalid "
                   "'group_and_attach_ports': group_and_attach_ports has "
-                  "unrecognized params: moed. Valid params are: mode, "
-                  "properties.")],
+                  "unrecognized params: moed. Valid params are: "
+                  f"{', '.join(tbn_base.GROUP_AND_ATTACH_PORTS_PARAMS)}.")],
+            ),
+            SubTestCase(
+                "Valid - group_and_attach_ports with mode, properties and "
+                "QoS params",
+                ("CUSTOM_TRAIT_NAME:\n"
+                 "  actions:\n"
+                 "    - action: group_and_attach_ports\n"
+                 "      filter: port.vendor == 'vendor_string'\n"
+                 "      min_count: 2\n"
+                 "      params:\n"
+                 "        mode: 802.3ad\n"
+                 "        qos_policy: roce-ingress\n"
+                 "        priority_flow_control: true\n"),
+                True,
+                [],
             ),
         ]
 

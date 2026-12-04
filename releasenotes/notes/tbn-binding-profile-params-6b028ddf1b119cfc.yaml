@@ -1,0 +1,11 @@
+---
+features:
+  - |
+    Trait Based Networking rules can now request switch settings for a
+    network connection by setting ``qos_policy``,
+    ``priority_flow_control`` or ``storm_control`` in an action's
+    ``params``. This is useful, for example, to set up lossless
+    networking for RDMA (RoCEv2) workloads. Ironic does not configure
+    switches itself: it only passes these settings along to Neutron
+    when connecting the node to its network, and the networking
+    software on the other side decides what to do with them.

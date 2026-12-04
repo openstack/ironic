@@ -37,6 +37,27 @@ from ironic import objects
 CONF = cfg.CONF
 LOG = log.getLogger(__name__)
 
+# Key under which Trait Based Networking records, in a port-like object's
+# internal_info, the params that must be included in the Neutron binding
+# profile when the tenant VIF is plugged (e.g. switch port QoS settings for
+# RDMA networking). Recorded at vif_attach time, since the binding profile
+# is only sent to Neutron much later, at plug time.
+TBN_BINDING_PARAMS_KEY = 'tbn_binding_params'
+
+
+def _tbn_binding_params(trait_action):
+    """Extract the binding profile params requested by a TBN trait action.
+
+    Only the params recognized for attach actions are returned; they have
+    already been validated when the configuration file was loaded.
+
+    :param trait_action: The TraitAction a VIF attach was planned with.
+    :returns: A dict of binding profile params, possibly empty.
+    """
+    params = trait_action.params or {}
+    return {key: params[key] for key in tbn_base.ATTACH_PARAMS
+            if key in params}
+
 
 def _vif_attached(port_like_obj, vif_id):
     """Check if VIF is already attached to a port or portgroup.
@@ -281,6 +302,14 @@ def plug_port_to_tenant_network(task, port_like_obj, client=None):
     if port_like_obj.physical_network:
         binding_profile['physical_network'] = port_like_obj.physical_network
 
+    # Include any binding profile params recorded by Trait Based
+    # Networking when the VIF was attached (e.g. switch port QoS settings
+    # for RDMA networking), for the ML2 mechanism driver to act upon.
+    tbn_binding_params = (port_like_obj.internal_info or {}).get(
+        TBN_BINDING_PARAMS_KEY)
+    if tbn_binding_params:
+        binding_profile.update(tbn_binding_params)
+
     port_attrs['binding:profile'] = binding_profile
 
     if client_id_opt:
@@ -441,6 +470,7 @@ class VIFPortIDMixin(object):
         int_info = port_like_obj.internal_info
         extra = port_like_obj.extra
         int_info.pop(NetType.TENANT.vif_key, None)
+        int_info.pop(TBN_BINDING_PARAMS_KEY, None)
         extra.pop('vif_port_id', None)
         port_like_obj.extra = extra
         port_like_obj.internal_info = int_info
@@ -728,8 +758,10 @@ class NeutronVIFPortIDMixin(VIFPortIDMixin):
             match type(action):
                 case tbn_base.AttachPort | tbn_base.AttachPortgroup:
                     port_like_obj = action.get_portlike_object(task)
-                    self._attach_port_to_vif(task, client, port_like_obj,
-                                             vif_info['id'])
+                    self._attach_port_to_vif(
+                        task, client, port_like_obj, vif_info['id'],
+                        binding_params=_tbn_binding_params(
+                            action.trait_action))
 
                 case tbn_base.GroupAndAttachPorts:
                     # Get each constituent port information
@@ -764,8 +796,10 @@ class NeutronVIFPortIDMixin(VIFPortIDMixin):
                             raise exception.NetworkError(msg)
 
                     # Attach the dynamic portgroup to the network.
-                    self._attach_port_to_vif(task, client, dyn_portgroup,
-                                             vif_info['id'])
+                    self._attach_port_to_vif(
+                        task, client, dyn_portgroup, vif_info['id'],
+                        binding_params=_tbn_binding_params(
+                            action.trait_action))
 
                 case _:
                     msg = (_('Unable to attach VIF %(vif)s to node %(node)s. '
@@ -779,10 +813,16 @@ class NeutronVIFPortIDMixin(VIFPortIDMixin):
             client.close()
 
 
-    def _attach_port_to_vif(self, task, client, port_like_obj, vif_id):
+    def _attach_port_to_vif(self, task, client, port_like_obj, vif_id,
+                            binding_params=None):
         """Do the actual work of attaching a port to a vif
 
         Common helper function used by vif_attach and _vif_attach_tbn
+
+        :param binding_params: Optional dict of binding profile params
+            requested by a TBN trait action, to be recorded on the
+            port-like object and included in the Neutron binding profile
+            when the VIF is plugged.
         """
         # Address is optional for portgroups
         if port_like_obj.address:
@@ -796,6 +836,11 @@ class NeutronVIFPortIDMixin(VIFPortIDMixin):
                     "physical MAC address %(mac)s") % {
                         'vif': vif_id, 'port': vif_id,
                         'mac': port_like_obj.address})
+
+        if binding_params:
+            int_info = port_like_obj.internal_info
+            int_info[TBN_BINDING_PARAMS_KEY] = binding_params
+            port_like_obj.internal_info = int_info
 
         self._save_vif_to_port_like_obj(port_like_obj, vif_id)
 
