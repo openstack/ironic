@@ -52,6 +52,19 @@ class TestSchemaValidator(test_base.TestCase):
             'invalid date-time'
         )
 
+    def test_missing_required_parameter(self):
+        schema = {
+            'type': 'object',
+            'properties': {'foo': {'type': 'string'}},
+            'required': ['foo'],
+        }
+
+        @validation.request_parameter_schema(schema)
+        def test_func(self, foo):
+            return foo
+
+        self.assertRaises(exception.InvalidParameterValue, test_func, None)
+
 
 class TestRequestQueryValidation(test_base.TestCase):
 

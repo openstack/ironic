@@ -225,8 +225,10 @@ def request_parameter_schema(
                 # request body parameter
                 parameters = parameters[:-1]
 
+            # Leave missing arguments absent so the schema's required checks
+            # can report them, rather than raising IndexError here.
             parameters = {
-                p.name: args[i + 1] for i, p in enumerate(parameters)
+                p.name: value for p, value in zip(parameters, args[1:])
                 if p.name != '_' and p.default is p.empty
             }
             _schema_validator(
