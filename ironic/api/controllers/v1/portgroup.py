@@ -23,6 +23,7 @@ from ironic.api.controllers.v1 import port
 from ironic.api.controllers.v1 import utils as api_utils
 from ironic.api.controllers.v1 import versions
 from ironic.api import method
+from ironic.api.schemas import common
 from ironic.api.schemas.v1 import portgroup as schema
 from ironic.api import validation
 from ironic.common import args
@@ -608,6 +609,7 @@ class PortgroupsController(pecan.rest.RestController):
     @method.expose(status_code=http_client.NO_CONTENT)
     @validation.api_version(min_version=versions.MINOR_23_PORTGROUPS)
     @validation.request_parameter_schema(schema.delete_request_parameter)
+    @validation.request_query_schema(common.empty_query)
     def delete(self, portgroup_ident):
         """Delete a portgroup.
 
