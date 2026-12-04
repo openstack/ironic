@@ -24,6 +24,7 @@ from ironic.api.controllers.v1 import notification_utils as notify
 from ironic.api.controllers.v1 import utils as api_utils
 from ironic.api.controllers.v1 import versions
 from ironic.api import method
+from ironic.api.schemas import common
 from ironic.api.schemas.v1 import allocation as schema
 from ironic.api import validation
 from ironic.common import args
@@ -358,6 +359,7 @@ class AllocationsController(pecan.rest.RestController):
         message=_('The API version does not allow allocations'),
         exception_class=webob_exc.HTTPMethodNotAllowed,
     )
+    @validation.request_query_schema(common.empty_query)
     @validation.request_body_schema(schema.create_request_body, None, 57)
     @validation.request_body_schema(schema.create_request_body_v58, 58)
     @validation.response_body_schema(schema.create_response_body, None, 59)
@@ -503,6 +505,7 @@ class AllocationsController(pecan.rest.RestController):
         exception_class=webob_exc.HTTPMethodNotAllowed,
     )
     @validation.request_parameter_schema(schema.update_request_parameter)
+    @validation.request_query_schema(common.empty_query)
     @validation.request_body_schema(schema.update_request_body, None, 59)
     @validation.request_body_schema(schema.update_request_body_v60, 60)
     @validation.response_body_schema(schema.update_response_body, None, 59)
@@ -551,6 +554,7 @@ class AllocationsController(pecan.rest.RestController):
         exception_class=webob_exc.HTTPMethodNotAllowed,
     )
     @validation.request_parameter_schema(schema.delete_request_parameter)
+    @validation.request_query_schema(common.empty_query)
     def delete(self, allocation_ident):
         """Delete an allocation.
 

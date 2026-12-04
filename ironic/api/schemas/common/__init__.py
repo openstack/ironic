@@ -16,3 +16,10 @@ from typing import TypeAlias
 # TODO(stephenfin): This could/should be a TypedDict that better defines the
 # fields expected in a strict JSON Schema schema
 Schema: TypeAlias = dict[str, Any]
+
+# For operations that do not accept any query parameters.
+empty_query: Schema = {
+    'type': 'object',
+    'properties': {},
+    'additionalProperties': False,
+}
