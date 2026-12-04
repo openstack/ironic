@@ -269,9 +269,17 @@ def request_query_schema(
     def add_validator(func):
         @functools.wraps(func)
         def wrapper(*args, **kwargs):
+            query = kwargs.copy()
+            # method.body injects the body into kwargs, but it is not a query
+            # parameter. Unwrap to find metadata even when method.body was
+            # applied after this decorator.
+            body_arg = getattr(inspect.unwrap(func), 'body_argument', None)
+            if body_arg is not None:
+                query.pop(body_arg, None)
+
             _schema_validator(
                 schema,
-                kwargs,
+                query,
                 min_version,
                 max_version,
                 is_body=True,
