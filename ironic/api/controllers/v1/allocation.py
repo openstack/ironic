@@ -240,7 +240,7 @@ class AllocationsController(pecan.rest.RestController):
     @METRICS.timer('AllocationsController.get_all')
     @method.expose()
     @validation.api_version(
-        min_version=versions.MINOR_52_ALLOCATION,
+        versions.MINOR_52_ALLOCATION,
         message=_('The API version does not allow allocations'),
     )
     # TODO(stephenfin): We are currently using this for side-effects to e.g.
@@ -293,7 +293,7 @@ class AllocationsController(pecan.rest.RestController):
     @METRICS.timer('AllocationsController.get_one')
     @method.expose()
     @validation.api_version(
-        min_version=versions.MINOR_52_ALLOCATION,
+        versions.MINOR_52_ALLOCATION,
         message=_('The API version does not allow allocations'),
     )
     # TODO(stephenfin): We are currently using this for side-effects to e.g.
@@ -355,7 +355,7 @@ class AllocationsController(pecan.rest.RestController):
     @method.expose(status_code=http_client.CREATED)
     @method.body('allocation')
     @validation.api_version(
-        min_version=versions.MINOR_52_ALLOCATION,
+        versions.MINOR_52_ALLOCATION,
         message=_('The API version does not allow allocations'),
         exception_class=webob_exc.HTTPMethodNotAllowed,
     )
@@ -500,7 +500,7 @@ class AllocationsController(pecan.rest.RestController):
     @method.expose()
     @method.body('patch')
     @validation.api_version(
-        min_version=versions.MINOR_57_ALLOCATION_UPDATE,
+        versions.MINOR_57_ALLOCATION_UPDATE,
         message=_('The API version does not allow updating allocations'),
         exception_class=webob_exc.HTTPMethodNotAllowed,
     )
@@ -549,7 +549,7 @@ class AllocationsController(pecan.rest.RestController):
     @METRICS.timer('AllocationsController.delete')
     @method.expose(status_code=http_client.NO_CONTENT)
     @validation.api_version(
-        min_version=versions.MINOR_52_ALLOCATION,
+        versions.MINOR_52_ALLOCATION,
         message=_('The API version does not allow allocations'),
         exception_class=webob_exc.HTTPMethodNotAllowed,
     )

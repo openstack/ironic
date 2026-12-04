@@ -35,7 +35,7 @@ class ShardController(pecan.rest.RestController):
     @METRICS.timer('ShardController.get_all')
     @method.expose()
     @validation.api_version(
-        min_version=versions.MINOR_82_NODE_SHARD,
+        versions.MINOR_82_NODE_SHARD,
         message=_('The API version does not allow shards'),
     )
     @validation.request_query_schema(schema.index_request_query)
@@ -54,7 +54,7 @@ class ShardController(pecan.rest.RestController):
     @METRICS.timer('ShardController.get_one')
     @method.expose()
     @validation.api_version(
-        min_version=versions.MINOR_82_NODE_SHARD,
+        versions.MINOR_82_NODE_SHARD,
         message=_('The API version does not allow shards'),
     )
     def get_one(self, _):

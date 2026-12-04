@@ -34,7 +34,7 @@ class EventsController(pecan.rest.RestController):
     @METRICS.timer('EventsController.post')
     @method.expose(status_code=http_client.NO_CONTENT)
     @method.body('evts')
-    @validation.api_version(min_version=versions.MINOR_54_EVENTS)
+    @validation.api_version(versions.MINOR_54_EVENTS)
     @validation.request_query_schema(common.empty_query)
     @validation.request_body_schema(schema.create_request_body)
     def post(self, evts):

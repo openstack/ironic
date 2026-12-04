@@ -37,6 +37,7 @@ R = TypeVar('R')
 def api_version(
     min_version: int | None,
     max_version: int | None = None,
+    /,
     message: str | None = None,
     exception_class: type[webob_exc.WSGIHTTPException] = (
         webob_exc.HTTPNotFound
@@ -201,6 +202,7 @@ def request_parameter_schema(
     schema: dict[str, Any],
     min_version: int | None = None,
     max_version: int | None = None,
+    /,
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorator for registering a request parameter schema on API methods.
 
@@ -264,6 +266,7 @@ def request_query_schema(
     schema: dict[str, Any],
     min_version: int | None = None,
     max_version: int | None = None,
+    /,
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorator for registering a request query string schema on API methods.
 
@@ -321,6 +324,7 @@ def request_body_schema(
     schema: dict[str, Any],
     min_version: int | None = None,
     max_version: int | None = None,
+    /,
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorator for registering a request body schema on API methods.
 
@@ -382,6 +386,7 @@ def response_body_schema(
     schema: dict[str, Any],
     min_version: int | None = None,
     max_version: int | None = None,
+    /,
 ) -> Callable[[Callable[P, R]], Callable[P, R]]:
     """Decorator for registering a response body schema on API methods.
 

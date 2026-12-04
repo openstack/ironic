@@ -191,7 +191,7 @@ class VolumeTargetsController(rest.RestController):
 
     @METRICS.timer('VolumeTargetsController.get_all')
     @method.expose()
-    @validation.api_version(min_version=versions.MINOR_32_VOLUME)
+    @validation.api_version(versions.MINOR_32_VOLUME)
     @args.validate(node=args.uuid_or_name, marker=args.uuid,
                    limit=args.integer, sort_key=args.string,
                    sort_dir=args.string, fields=args.string_list,
@@ -243,7 +243,7 @@ class VolumeTargetsController(rest.RestController):
 
     @METRICS.timer('VolumeTargetsController.get_one')
     @method.expose()
-    @validation.api_version(min_version=versions.MINOR_32_VOLUME)
+    @validation.api_version(versions.MINOR_32_VOLUME)
     @args.validate(target_uuid=args.uuid, fields=args.string_list)
     @validation.request_parameter_schema(schema.show_request_parameter)
     @validation.request_query_schema(schema.show_request_query)
@@ -280,7 +280,7 @@ class VolumeTargetsController(rest.RestController):
     @METRICS.timer('VolumeTargetsController.post')
     @method.expose(status_code=http_client.CREATED)
     @method.body('target')
-    @validation.api_version(min_version=versions.MINOR_32_VOLUME)
+    @validation.api_version(versions.MINOR_32_VOLUME)
     @args.validate(target=TARGET_VALIDATOR)
     @validation.request_body_schema(schema.create_request_body)
     @validation.response_body_schema(schema.create_response_body)
@@ -340,7 +340,7 @@ class VolumeTargetsController(rest.RestController):
     @METRICS.timer('VolumeTargetsController.patch')
     @method.expose()
     @method.body('patch')
-    @validation.api_version(min_version=versions.MINOR_32_VOLUME)
+    @validation.api_version(versions.MINOR_32_VOLUME)
     @args.validate(target_uuid=args.uuid, patch=args.patch)
     @validation.request_parameter_schema(schema.update_request_parameter)
     @validation.request_body_schema(schema.update_request_body)
@@ -426,7 +426,7 @@ class VolumeTargetsController(rest.RestController):
 
     @METRICS.timer('VolumeTargetsController.delete')
     @method.expose(status_code=http_client.NO_CONTENT)
-    @validation.api_version(min_version=versions.MINOR_32_VOLUME)
+    @validation.api_version(versions.MINOR_32_VOLUME)
     @args.validate(target_uuid=args.uuid)
     @validation.request_parameter_schema(schema.delete_request_parameter)
     def delete(self, target_uuid):

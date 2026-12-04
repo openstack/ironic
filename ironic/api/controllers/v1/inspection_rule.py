@@ -131,7 +131,7 @@ class InspectionRuleController(rest.RestController):
     @METRICS.timer('InspectionRuleController.get_all')
     @method.expose()
     @validation.api_version(
-        min_version=versions.MINOR_96_INSPECTION_RULES,
+        versions.MINOR_96_INSPECTION_RULES,
         message=_('The API version does not allow inspection rules'),
     )
     # TODO(stephenfin): We are currently using this for side-effects to e.g.
@@ -196,7 +196,7 @@ class InspectionRuleController(rest.RestController):
     @METRICS.timer('InspectionRuleController.get_one')
     @method.expose()
     @validation.api_version(
-        min_version=versions.MINOR_96_INSPECTION_RULES,
+        versions.MINOR_96_INSPECTION_RULES,
         message=_('The API version does not allow inspection rules'),
     )
     # TODO(stephenfin): We are currently using this for side-effects to e.g.
@@ -223,7 +223,7 @@ class InspectionRuleController(rest.RestController):
     @method.expose(status_code=http_client.CREATED)
     @method.body('inspection_rule')
     @validation.api_version(
-        min_version=versions.MINOR_96_INSPECTION_RULES,
+        versions.MINOR_96_INSPECTION_RULES,
         message=_('The API version does not allow inspection rules'),
         exception_class=webob_exc.HTTPMethodNotAllowed,
     )
@@ -256,7 +256,7 @@ class InspectionRuleController(rest.RestController):
     @method.expose()
     @method.body('patch')
     @validation.api_version(
-        min_version=versions.MINOR_96_INSPECTION_RULES,
+        versions.MINOR_96_INSPECTION_RULES,
         message=_('The API version does not allow inspection rules'),
         exception_class=webob_exc.HTTPMethodNotAllowed,
     )
@@ -314,7 +314,7 @@ class InspectionRuleController(rest.RestController):
     @METRICS.timer('InspectionRuleController.delete')
     @method.expose(status_code=http_client.NO_CONTENT)
     @validation.api_version(
-        min_version=versions.MINOR_96_INSPECTION_RULES,
+        versions.MINOR_96_INSPECTION_RULES,
         message=_('The API version does not allow inspection rules'),
         exception_class=webob_exc.HTTPMethodNotAllowed,
     )
