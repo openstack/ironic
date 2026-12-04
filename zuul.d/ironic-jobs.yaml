@@ -110,6 +110,7 @@
         Q_AGENT: openvswitch
         Q_ML2_TENANT_NETWORK_TYPE: vxlan
         Q_ML2_PLUGIN_MECHANISM_DRIVERS: openvswitch
+        Q_USE_ROOTWRAP: False
         SERVICE_TIMEOUT: 90
         # NOTE(TheJulia): Devstack default glance limit is 1GB, we need
         # something more like 5GB for baremetal jobs due to image sizes
