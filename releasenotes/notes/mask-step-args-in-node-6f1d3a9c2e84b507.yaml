@@ -1,0 +1,12 @@
+---
+security:
+  - |
+    Secret step arguments are now masked when a node is returned by the API,
+    as they already were for runbooks and deploy templates. This covers the
+    ``clean_step``, ``deploy_step`` and ``service_step`` fields and, in
+    ``driver_internal_info``, the ``clean_steps``, ``deploy_steps`` and
+    ``service_steps`` lists and the steps cached from the agent in
+    ``agent_cached_clean_steps``, ``agent_cached_deploy_steps`` and
+    ``agent_cached_service_steps``. This is a preventive change: no existing
+    step accepts a secret argument, but future steps may. Callers allowed by
+    the ``show_password`` policy still see the real values.
