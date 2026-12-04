@@ -86,10 +86,6 @@
             voting: false
         - ironic-tempest-ipa-wholedisk-bios-ipmi-direct-dib:
             voting: false
-        # Temporary Noble baseline; retire after Resolute host migration.
-        - ironic-tempest-ipa-wholedisk-direct-multinode-noble:
-            voting: false
-        # Bifrost owns these jobs and migrates their worker OS separately.
         - bifrost-integration-on-ubuntu-noble:
             voting: false
         - bifrost-integration-redfish-vmedia-uefi-ubuntu-noble:
