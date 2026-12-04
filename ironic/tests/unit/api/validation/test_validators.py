@@ -12,8 +12,12 @@
 
 from unittest import mock
 
+import pecan.core
+
+from ironic.api import method
 from ironic.api import validation
 from ironic.api.validation import validators
+from ironic.common import args
 from ironic.common import exception
 from ironic.tests import base as test_base
 
@@ -47,6 +51,103 @@ class TestSchemaValidator(test_base.TestCase):
             validator.validate,
             'invalid date-time'
         )
+
+
+class TestRequestQueryValidation(test_base.TestCase):
+
+    empty_query_schema = {
+        'type': 'object',
+        'properties': {},
+        'additionalProperties': False,
+    }
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch.object(
+            method.pecan, 'request', autospec=pecan.core.Request)
+        self.request = patcher.start()
+        self.addCleanup(patcher.stop)
+        self.request.body = b'{"foo": "bar"}'
+        self.request.json = {'foo': 'bar'}
+
+    def test_body_outside_query_validation(self):
+        @method.body('payload')
+        @validation.request_query_schema(self.empty_query_schema)
+        def test_func(payload):
+            return payload
+
+        self.assertIs(self.request.json, test_func())
+
+    def test_body_inside_query_validation(self):
+        @validation.request_query_schema(self.empty_query_schema)
+        @method.body('payload')
+        def test_func(payload):
+            return payload
+
+        self.assertIs(self.request.json, test_func())
+
+    def test_unexpected_query_parameter(self):
+        called = mock.Mock()
+
+        @method.body('payload')
+        @validation.request_query_schema(self.empty_query_schema)
+        def test_func(payload, **kwargs):
+            called()
+
+        self.assertRaises(
+            exception.InvalidParameterValue, test_func, unexpected='value')
+        called.assert_not_called()
+
+    def test_converted_query_parameters(self):
+        query_schema = {
+            'type': 'object',
+            'properties': {
+                'limit': {'type': 'integer'},
+                'detail': {'type': 'boolean'},
+                'fields': {'type': 'array', 'items': {'type': 'string'}},
+            },
+            'additionalProperties': False,
+        }
+
+        @method.body('payload')
+        @args.validate(limit=args.integer, detail=args.boolean,
+                       fields=args.string_list)
+        @validation.request_query_schema(query_schema)
+        def test_func(payload, limit=None, detail=None, fields=None):
+            return payload, limit, detail, fields
+
+        payload, limit, detail, fields = test_func(
+            limit='2', detail='true', fields='uuid,name')
+        self.assertIs(self.request.json, payload)
+        self.assertEqual(2, limit)
+        self.assertIs(True, detail)
+        self.assertEqual(['uuid', 'name'], fields)
+
+    def test_body_validation_preserved(self):
+        body_schema = {
+            'type': 'object',
+            'properties': {'foo': {'type': 'integer'}},
+            'additionalProperties': False,
+        }
+
+        @method.body('payload')
+        @validation.request_query_schema(self.empty_query_schema)
+        @validation.request_body_schema(body_schema)
+        def test_func(payload):
+            return payload
+
+        self.assertRaises(exception.InvalidParameterValue, test_func)
+        self.request.json = {'foo': 1}
+        self.assertIs(self.request.json, test_func())
+
+    def test_query_validation_without_body(self):
+        @validation.request_query_schema(self.empty_query_schema)
+        def test_func(**kwargs):
+            return kwargs
+
+        self.assertEqual({}, test_func())
+        self.assertRaises(
+            exception.InvalidParameterValue, test_func, payload={})
 
 
 class TestResponseBodyValidation(test_base.TestCase):
