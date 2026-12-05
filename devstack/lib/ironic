@@ -1854,18 +1854,11 @@ function configure_ironic_api {
 function configure_client_for {
     local service_config_section
     service_config_section=$1
-    # keystoneauth auth plugin options
-    iniset $IRONIC_CONF_FILE $service_config_section auth_type password
-    iniset $IRONIC_CONF_FILE $service_config_section auth_url $KEYSTONE_SERVICE_URI
-    iniset $IRONIC_CONF_FILE $service_config_section username ironic
-    iniset $IRONIC_CONF_FILE $service_config_section password $SERVICE_PASSWORD
-    iniset $IRONIC_CONF_FILE $service_config_section project_name $SERVICE_PROJECT_NAME
-    iniset $IRONIC_CONF_FILE $service_config_section project_domain_id default
-    iniset $IRONIC_CONF_FILE $service_config_section user_domain_id default
-    # keystoneauth session options
-    iniset $IRONIC_CONF_FILE $service_config_section cafile $SSL_BUNDLE_FILE
-    # keystoneauth adapter options
-    # NOTE(pas-ha) relying on defaults for valid_interfaces being "internal,public" in ironic
+
+    configure_keystoneauth $IRONIC_CONF_FILE ironic $service_config_section
+    # NOTE(tkajinam): Explicit setting of the interface option conflicts with
+    # the valid_interfaces option internally overridden.
+    inidelete $IRONIC_CONF_FILE $service_config_section interface
     iniset $IRONIC_CONF_FILE $service_config_section region_name $REGION_NAME
 }
 
