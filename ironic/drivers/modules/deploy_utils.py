@@ -866,9 +866,8 @@ def prepare_inband_service(task):
         with manager_utils.power_state_for_network_configuration(task):
             task.driver.network.unconfigure_tenant_networks(task)
             task.driver.network.add_servicing_network(task)
-        if CONF.agent.manage_agent_boot:
-            # prepare_ramdisk will set the boot device
-            prepare_agent_boot(task)
+        # prepare_ramdisk will set the boot device
+        prepare_agent_boot(task)
 
     return states.SERVICEWAIT
 

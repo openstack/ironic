@@ -273,10 +273,6 @@ class CustomAgentDeploy(agent_base.AgentBaseMixin,
         """
         return COMMON_PROPERTIES
 
-    def should_manage_boot(self, task):
-        """Whether agent boot is managed by ironic."""
-        return CONF.agent.manage_agent_boot
-
     @METRICS.timer('CustomAgentDeploy.validate')
     def validate(self, task):
         """Validate the driver-specific Node deployment info.
@@ -291,8 +287,7 @@ class CustomAgentDeploy(agent_base.AgentBaseMixin,
         :raises: InvalidParameterValue, if any of the parameters have invalid
             value.
         """
-        if CONF.agent.manage_agent_boot:
-            task.driver.boot.validate(task)
+        task.driver.boot.validate(task)
 
         deploy_utils.validate_capabilities(task.node)
         # Validate the root device hints
@@ -536,8 +531,7 @@ class CustomAgentDeploy(agent_base.AgentBaseMixin,
             if node.provision_state not in (states.RESCUING, states.RESCUEWAIT,
                                             states.RESCUE, states.RESCUEFAIL):
                 self._update_instance_info(task)
-            if CONF.agent.manage_agent_boot:
-                deploy_utils.prepare_agent_boot(task)
+            deploy_utils.prepare_agent_boot(task)
 
     @METRICS.timer('CustomAgentDeploy.clean_up')
     @task_manager.require_exclusive_lock
@@ -783,17 +777,14 @@ class AgentDeploy(CustomAgentDeploy):
 
         LOG.info('Image successfully written to node %s', node.uuid)
 
-        if CONF.agent.manage_agent_boot:
-            # It is necessary to invoke prepare_instance() of the node's
-            # boot interface, so that the any necessary configurations like
-            # setting of the boot mode (e.g. UEFI secure boot) which cannot
-            # be done on node during deploy stage can be performed.
-            LOG.debug('Executing driver specific tasks before booting up the '
-                      'instance for node %s', node.uuid)
-            self.prepare_instance_to_boot(task, root_uuid,
-                                          efi_sys_uuid, prep_boot_part_uuid)
-        else:
-            manager_utils.node_set_boot_device(task, 'disk', persistent=True)
+        # It is necessary to invoke prepare_instance() of the node's
+        # boot interface, so that the any necessary configurations like
+        # setting of the boot mode (e.g. UEFI secure boot) which cannot
+        # be done on node during deploy stage can be performed.
+        LOG.debug('Executing driver specific tasks before booting up the '
+                  'instance for node %s', node.uuid)
+        self.prepare_instance_to_boot(task, root_uuid,
+                                      efi_sys_uuid, prep_boot_part_uuid)
 
         # Remove symbolic link and image when deploy is done.
         deploy_utils.destroy_http_instance_images(task.node)
@@ -1266,9 +1257,8 @@ class AgentRescue(base.RescueInterface):
             with manager_utils.power_state_for_network_configuration(task):
                 task.driver.network.unconfigure_tenant_networks(task)
                 task.driver.network.add_rescuing_network(task)
-            if CONF.agent.manage_agent_boot:
-                # prepare_ramdisk will set the boot device
-                deploy_utils.prepare_agent_boot(task)
+            # prepare_ramdisk will set the boot device
+            deploy_utils.prepare_agent_boot(task)
 
         return states.RESCUEWAIT
 
@@ -1316,11 +1306,10 @@ class AgentRescue(base.RescueInterface):
         """
         # Validate rescuing network
         task.driver.network.validate_rescue(task)
-        if CONF.agent.manage_agent_boot:
-            # Validate boot properties
-            task.driver.boot.validate(task)
-            # Validate boot properties related to rescue
-            task.driver.boot.validate_rescue(task)
+        # Validate boot properties
+        task.driver.boot.validate(task)
+        # Validate boot properties related to rescue
+        task.driver.boot.validate_rescue(task)
 
         node = task.node
         rescue_pass = node.instance_info.get('rescue_password')
@@ -1341,13 +1330,12 @@ class AgentRescue(base.RescueInterface):
         """Clean up after RESCUEWAIT timeout/failure or finishing rescue.
 
         Rescue password should be removed from the node and ramdisk boot
-        environment should be cleaned if Ironic is managing the ramdisk boot.
+        environment should be cleaned.
 
         :param task: a TaskManager instance with the node.
         :raises: NetworkError if the rescue ports cannot be removed.
         """
         manager_utils.remove_node_rescue_password(task.node, save=True)
-        if CONF.agent.manage_agent_boot:
-            task.driver.boot.clean_up_ramdisk(task)
+        task.driver.boot.clean_up_ramdisk(task)
         with manager_utils.power_state_for_network_configuration(task):
             task.driver.network.remove_rescuing_network(task)
