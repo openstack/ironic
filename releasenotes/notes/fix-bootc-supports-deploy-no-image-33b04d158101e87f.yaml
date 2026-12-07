@@ -1,0 +1,8 @@
+---
+fixes:
+  - |
+    Fixes a spurious ``Failed to detect bootc image ... argument of type
+    'NoneType' is not iterable`` error logged by the ``autodetect`` deploy
+    interface when the node has no ``image_source`` set, such as during
+    cleaning. The ``bootc`` deploy interface now reports itself as
+    unsupported without attempting OCI image introspection in this case.

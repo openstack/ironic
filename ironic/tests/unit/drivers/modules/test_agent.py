@@ -465,6 +465,33 @@ class TestBootcAgentDeploy(db_base.DbTestCase):
             self.assertRaises(exception.InvalidImageRef,
                               self.deploy.validate, task)
 
+    @mock.patch.object(image_service, 'OciImageService', autospec=True)
+    def test_supports_deploy_no_image_source(self, mock_oci):
+        i_info = self.node.instance_info
+        i_info.pop('image_source')
+        self.node.instance_info = i_info
+        self.node.save()
+        with task_manager.acquire(self.context, self.node['uuid']) as task:
+            self.assertFalse(self.deploy.supports_deploy(task))
+        mock_oci.assert_not_called()
+
+    @mock.patch.object(image_service, 'OciImageService', autospec=True)
+    def test_supports_deploy_non_oci(self, mock_oci):
+        i_info = self.node.instance_info
+        i_info['image_source'] = 'http://foo/bar'
+        self.node.instance_info = i_info
+        self.node.save()
+        with task_manager.acquire(self.context, self.node['uuid']) as task:
+            self.assertFalse(self.deploy.supports_deploy(task))
+        mock_oci.assert_not_called()
+
+    @mock.patch.object(image_service, 'OciImageService', autospec=True)
+    def test_supports_deploy_bootc(self, mock_oci):
+        mock_oci.return_value.identify_specific_image.return_value = {
+            'image_disk_format': 'bootc'}
+        with task_manager.acquire(self.context, self.node['uuid']) as task:
+            self.assertTrue(self.deploy.supports_deploy(task))
+
     @mock.patch.object(agent_base, 'execute_step', autospec=True)
     def test_execute_bootc_install(self, execute_mock):
         src = self.node.instance_info.get('image_source')
