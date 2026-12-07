@@ -1,0 +1,7 @@
+---
+fixes:
+  - |
+    Fixes the ``nodes`` field of chassis API responses, which was returned as
+    a list wrapping the list of links (``[[{...}, {...}]]``) instead of the
+    documented list of links (``[{...}, {...}]``). The field now matches the
+    API reference.

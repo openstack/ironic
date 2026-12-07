@@ -70,7 +70,8 @@ def convert_with_links(rpc_chassis, fields=None, sanitize=True):
                        url,
                        'chassis',
                        rpc_chassis.uuid + "/nodes",
-                       bookmark=True)],
+                       bookmark=True)
+    ]
 
     if fields is not None:
         api_utils.check_for_invalid_fields(fields, chassis)

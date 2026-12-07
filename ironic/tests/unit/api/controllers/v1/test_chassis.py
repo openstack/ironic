@@ -269,6 +269,11 @@ class TestListChassis(test_api_base.BaseApiTest):
         chassis = obj_utils.create_test_chassis(self.context)
         data = self.get_json('/chassis/%s' % chassis.uuid)
         self.assertIn('nodes', data)
+        self.assertEqual(['self', 'bookmark'],
+                         [link['rel'] for link in data['nodes']])
+        for link in data['nodes']:
+            self.assertTrue(
+                link['href'].endswith('/chassis/%s/nodes' % chassis.uuid))
 
     def test_nodes_subresource(self):
         chassis = obj_utils.create_test_chassis(self.context)

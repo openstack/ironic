@@ -252,18 +252,6 @@ UNVALIDATED = {
 }
 
 
-# Samples known not to match their schema, with the reason. They are still
-# validated, and the test fails once one matches so the entry gets removed.
-KNOWN_FAILURES = {
-    # The chassis controller emits ``nodes`` as a list wrapped in a tuple
-    # (trailing comma in ``convert_with_links``) and the schema mirrors that,
-    # while the samples document the intended flat list of links.
-    'chassis-list-details-response.json': 'chassis nodes link nesting',
-    'chassis-show-response.json': 'chassis nodes link nesting',
-    'chassis-update-response.json': 'chassis nodes link nesting',
-}
-
-
 def _latest_schema(controller, method, attr):
     """Get the schema for the latest microversion.
 
@@ -294,8 +282,6 @@ class TestApiRefSamples(base.TestCase):
                          'samples listed in both SAMPLES and UNVALIDATED')
         self.assertEqual([], sorted(on_disk - set(SAMPLES) - UNVALIDATED),
                          'samples missing from SAMPLES or UNVALIDATED')
-        self.assertEqual([], sorted(set(KNOWN_FAILURES) - set(SAMPLES)),
-                         'samples in KNOWN_FAILURES missing from SAMPLES')
 
     def test_samples_match_schemas(self):
         failures = []
@@ -317,10 +303,5 @@ class TestApiRefSamples(base.TestCase):
                 validators.SchemaValidator(schema, is_body=True).validate(
                     body)
             except exception.InvalidParameterValue as e:
-                if sample not in KNOWN_FAILURES:
-                    failures.append('%s: %s' % (sample, e))
-            else:
-                if sample in KNOWN_FAILURES:
-                    failures.append('%s: now matches its schema, remove it '
-                                    'from KNOWN_FAILURES' % sample)
+                failures.append('%s: %s' % (sample, e))
         self.assertEqual([], failures, '\n'.join(failures))
