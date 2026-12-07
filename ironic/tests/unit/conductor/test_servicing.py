@@ -783,6 +783,32 @@ class DoNodeServiceTestCase(db_base.DbTestCase):
     def test__do_next_clean_step_automated_execute_fail(self):
         self._do_next_service_step_execute_fail()
 
+    @mock.patch('ironic.drivers.utils.collect_ramdisk_logs', autospec=True)
+    @mock.patch('ironic.drivers.modules.fake.FakeDeploy.execute_service_step',
+                autospec=True)
+    @mock.patch.object(fake.FakeDeploy, 'tear_down_service', autospec=True)
+    def test__do_next_service_step_execute_fail_hides_args(
+            self, tear_mock, mock_execute, mock_collect_logs):
+        step = dict(self.service_steps[0], args={'password': 'secret'})
+        node = obj_utils.create_test_node(
+            self.context, driver='fake-hardware',
+            provision_state=states.SERVICING,
+            target_provision_state=states.ACTIVE,
+            last_error=None,
+            driver_internal_info={'service_steps': [step],
+                                  'service_step_index': None},
+            service_step={})
+        mock_execute.side_effect = Exception('boom')
+
+        with task_manager.acquire(
+                self.context, node.uuid, shared=False) as task:
+            servicing.do_next_service_step(task, 0)
+
+        node.refresh()
+        self.assertIn('failed step %s.%s: boom'
+                      % (step['interface'], step['step']), node.last_error)
+        self.assertNotIn('secret', node.last_error)
+
     @mock.patch('ironic.drivers.modules.fake.FakeDeploy.execute_service_step',
                 autospec=True)
     def test_do_next_service_step_oob_reboot(self, mock_execute):

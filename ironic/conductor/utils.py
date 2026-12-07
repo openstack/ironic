@@ -532,11 +532,16 @@ def cleanup_cleanwait_timeout(task):
     # NOTE(TheJulia): In this case, we should have really already started
     # cleaning, because in theory we have a clean step. We might want
     # to slightly shift if there is no step?
+    # NOTE: conductor steps imports this module, so import it here.
+    from ironic.conductor import steps as conductor_steps
+
+    step = task.node.clean_step
     last_error = (_("Node failed to complete cleaning, timeout reached. "
                     "Please check if the ramdisk responsible for the "
                     "cleaning is running on the node. Failed on step "
                     "%(step)s.") %
-                  {'step': task.node.clean_step})
+                  {'step': (conductor_steps.step_id(step) if step
+                            else 'unknown')})
     logmsg = ("Cleaning for node %(node)s failed. %(error)s" %
               {'node': task.node.uuid, 'error': last_error})
     # NOTE(rloo): this is called from the periodic task for cleanwait timeouts,
@@ -626,11 +631,16 @@ def cleanup_servicewait_timeout(task):
 
     :param task: a TaskManager instance.
     """
+    # NOTE: conductor steps imports this module, so import it here.
+    from ironic.conductor import steps as conductor_steps
+
+    step = task.node.service_step
     last_error = (_("Node failed to complete servicing, timeout reached. "
                     "Please check if the ramdisk responsible for the "
                     "servicing is running on the node. Failed on step "
                     "%(step)s.") %
-                  {'step': task.node.service_step})
+                  {'step': (conductor_steps.step_id(step) if step
+                            else 'unknown')})
     logmsg = ("Servicing for node %(node)s failed. %(error)s" %
               {'node': task.node.uuid, 'error': last_error})
     # NOTE(janders): this is called from the periodic task for servicewait

@@ -1469,10 +1469,11 @@ class ErrorHandlersTestCase(db_base.DbTestCase):
             logmsg="Cleaning for node 18c95393-b775-4887-a274-c45be47509d5 "
                    "failed. Node failed to complete cleaning, timeout "
                    "reached. Please check if the ramdisk responsible for "
-                   "the cleaning is running on the node. Failed on step {}.",
+                   "the cleaning is running on the node. Failed on step "
+                   "unknown.",
             errmsg="Node failed to complete cleaning, timeout reached. "
                    "Please check if the ramdisk responsible for the cleaning "
-                   "is running on the node. Failed on step {}.",
+                   "is running on the node. Failed on step unknown.",
             set_fail_state=False)
 
     def test_cleanup_cleanwait_timeout(self):
@@ -1480,11 +1481,13 @@ class ErrorHandlersTestCase(db_base.DbTestCase):
         target = 'baz'
         self.node.target_provision_state = target
         self.node.driver_internal_info = {}
-        self.node.clean_step = {'key': 'val'}
+        self.node.clean_step = {'interface': 'deploy',
+                                'step': 'erase_devices',
+                                'args': {'password': 'secret'}}
         clean_error = ("Node failed to complete cleaning, timeout reached. "
                        "Please check if the ramdisk responsible for the "
                        "cleaning is running on the node. Failed on step "
-                       "{'key': 'val'}.")
+                       "deploy.erase_devices.")
         self.node.set_driver_internal_info('cleaning_reboot', True)
         self.node.set_driver_internal_info('clean_step_index', 0)
         conductor_utils.cleanup_cleanwait_timeout(self.task)
@@ -1508,10 +1511,12 @@ class ErrorHandlersTestCase(db_base.DbTestCase):
             logmsg="Servicing for node 18c95393-b775-4887-a274-c45be47509d5 "
                    "failed. Node failed to complete servicing, timeout "
                    "reached. Please check if the ramdisk responsible for "
-                   "the servicing is running on the node. Failed on step {}.",
+                   "the servicing is running on the node. Failed on step "
+                   "unknown.",
             errmsg="Node failed to complete servicing, timeout reached. "
                    "Please check if the ramdisk responsible for the "
-                   "servicing is running on the node. Failed on step {}.",
+                   "servicing is running on the node. Failed on step "
+                   "unknown.",
             set_fail_state=False)
 
     def test_cleanup_servicewait_timeout(self):
@@ -1519,11 +1524,13 @@ class ErrorHandlersTestCase(db_base.DbTestCase):
         target = 'baz'
         self.node.target_provision_state = target
         self.node.driver_internal_info = {}
-        self.node.service_step = {'key': 'val'}
+        self.node.service_step = {'interface': 'deploy',
+                                  'step': 'erase_devices',
+                                  'args': {'password': 'secret'}}
         service_error = ("Node failed to complete servicing, timeout "
                          "reached. Please check if the ramdisk responsible "
                          "for the servicing is running on the node. Failed "
-                         "on step {'key': 'val'}.")
+                         "on step deploy.erase_devices.")
         self.node.set_driver_internal_info('servicing_reboot', True)
         self.node.set_driver_internal_info('service_step_index', 0)
         conductor_utils.cleanup_servicewait_timeout(self.task)

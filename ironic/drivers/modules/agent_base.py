@@ -193,6 +193,15 @@ def _get_post_step_hook(
         return None
 
 
+def _step_id(step):
+    """Return the ID of a step for a message, without its arguments.
+
+    :param step: a step dict, or None or an empty dict if there is none.
+    :returns: the step ID, or 'unknown' if there is none.
+    """
+    return conductor_steps.step_id(step) if step else 'unknown'
+
+
 def _post_step_reboot(task, step_type):
     """Reboots a node out of band after a step that requires it.
 
@@ -211,7 +220,7 @@ def _post_step_reboot(task, step_type):
     except Exception as e:
         msg = (_('Reboot requested by %(type)s step %(step)s failed for '
                  'node %(node)s: %(err)s') %
-               {'step': current_step,
+               {'step': _step_id(current_step),
                 'node': task.node.uuid,
                 'err': e,
                 'type': step_type})
@@ -1070,14 +1079,14 @@ class AgentBaseMixin(object):
                 msg = (_('Could not restart automated cleaning on node '
                          '%(node)s after step %(step)s: %(err)s.') %
                        {'node': node.uuid, 'err': e,
-                        'step': node.clean_step})
+                        'step': _step_id(node.clean_step)})
                 return manager_utils.cleaning_error_handler(task, msg,
                                                             traceback=True)
             except exception.InstanceDeployFailure as e:
                 msg = (_('Could not restart deployment on node '
                          '%(node)s after step %(step)s: %(err)s.') %
                        {'node': node.uuid, 'err': e,
-                        'step': node.deploy_step})
+                        'step': _step_id(node.deploy_step)})
                 return manager_utils.deploying_error_handler(task, msg,
                                                              traceback=True)
 
@@ -1160,7 +1169,7 @@ class AgentBaseMixin(object):
                             'node': node.uuid,
                             'error': e,
                             'cls': e.__class__.__name__,
-                            'step': current_step,
+                            'step': _step_id(current_step),
                             'type': step_type})
                     return _step_failure_handler(task, msg, step_type,
                                                  traceback=True)
@@ -1178,7 +1187,7 @@ class AgentBaseMixin(object):
                      ' on node %(node)s : %(err)s.') %
                    {'node': node.uuid,
                     'err': command.get('command_status'),
-                    'step': current_step,
+                    'step': _step_id(current_step),
                     'type': step_type})
             return _step_failure_handler(task, msg, step_type)
 

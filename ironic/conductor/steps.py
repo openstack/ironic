@@ -702,7 +702,7 @@ def _validate_user_step(task, user_step, driver_step, step_type,
     if unexpected:
         error = (_('%(type)s step %(step)s has these unexpected arguments: '
                    '%(unexpected)s') %
-                 {'type': step_type, 'step': user_step,
+                 {'type': step_type, 'step': step_id(user_step),
                   'unexpected': ', '.join(unexpected)})
         errors.append(error)
 
@@ -718,13 +718,13 @@ def _validate_user_step(task, user_step, driver_step, step_type,
         if missing:
             error = (_('%(type)s step %(step)s is missing these required '
                        'arguments: %(miss)s') %
-                     {'type': step_type, 'step': user_step,
+                     {'type': step_type, 'step': step_id(user_step),
                       'miss': ', '.join(missing)})
             errors.append(error)
         if disable_ramdisk and driver_step.get('requires_ramdisk', True):
             error = _('%(type)s step %(step)s requires booting a ramdisk') % {
                 'type': step_type,
-                'step': user_step
+                'step': step_id(user_step)
             }
             errors.append(error)
 

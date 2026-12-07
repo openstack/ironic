@@ -1008,6 +1008,32 @@ class DoNodeCleanTestCase(db_base.DbTestCase):
     def test__do_next_clean_step_manual_execute_fail(self):
         self._do_next_clean_step_execute_fail(manual=True)
 
+    @mock.patch('ironic.drivers.utils.collect_ramdisk_logs', autospec=True)
+    @mock.patch('ironic.drivers.modules.fake.FakeDeploy.execute_clean_step',
+                autospec=True)
+    @mock.patch.object(fake.FakeDeploy, 'tear_down_cleaning', autospec=True)
+    def test__do_next_clean_step_execute_fail_hides_args(
+            self, tear_mock, mock_execute, mock_collect_logs):
+        step = dict(self.deploy_erase, args={'password': 'secret'})
+        node = obj_utils.create_test_node(
+            self.context, driver='fake-hardware',
+            provision_state=states.CLEANING,
+            target_provision_state=states.MANAGEABLE,
+            last_error=None,
+            driver_internal_info={'clean_steps': [step],
+                                  'clean_step_index': None},
+            clean_step={})
+        mock_execute.side_effect = Exception('boom')
+
+        with task_manager.acquire(
+                self.context, node.uuid, shared=False) as task:
+            cleaning.do_next_clean_step(task, 0)
+
+        node.refresh()
+        self.assertIn('failed step deploy.erase_disks: boom',
+                      node.last_error)
+        self.assertNotIn('secret', node.last_error)
+
     @mock.patch('ironic.drivers.modules.fake.FakeDeploy.execute_clean_step',
                 autospec=True)
     def test_do_next_clean_step_oob_reboot(self, mock_execute):
