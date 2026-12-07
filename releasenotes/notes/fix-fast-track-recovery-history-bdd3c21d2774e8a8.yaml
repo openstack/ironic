@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    Fixes fast-track deployment unexpectedly rebooting a node when it waits
+    for the first agent heartbeat after inspection. Recoverable agent
+    connection failures no longer record an aborted deployment or set
+    ``last_error``, which would disable fast-track when deployment resumes.
+    The same correction applies when waiting for the agent after a deployment
+    reboot. Actual deployment failures continue to record abort history.
