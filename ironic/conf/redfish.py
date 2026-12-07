@@ -180,7 +180,9 @@ opts = [
                       'is not seen in time, for example because the BMC '
                       'does not show it, the step continues with a '
                       'warning. A node whose BMC reports no BootProgress '
-                      'is held for this long. Dell Lifecycle Controller '
+                      'is held for this long, unless the BIOS or NIC '
+                      'firmware version read since the reboot differs from '
+                      'the one before the update. Dell Lifecycle Controller '
                       'jobs still applying firmware keep the step waiting '
                       'past it, up to ``firmware_update_overall_timeout``.')),
     cfg.IntOpt('firmware_update_overall_timeout',

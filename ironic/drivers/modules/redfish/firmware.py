@@ -67,6 +67,15 @@ VERIFY_NEW_BOOT = 'new_boot'
 # BootProgress can change again afterwards, e.g. while Lifecycle Controller
 # jobs finish, so the result is kept rather than checked again.
 VERIFY_BOOT_PASSED = 'boot_passed'
+# The firmware version from before the update, where the node reports no
+# BootProgress: a different version read since the reboot shows the
+# firmware applied.
+VERIFY_VERSION_BEFORE = 'version_before'
+
+# The BIOS or NIC firmware version read before the update was submitted.
+# Some BMCs, such as sushy-tools, report the new version as soon as the
+# update task completes, before the reboot that applies it.
+VERSION_BEFORE_UPDATE = 'version_before_update'
 
 # Redfish task states of a task that has not finished.
 _TASK_IN_PROGRESS = (sushy.TASK_STATE_NEW, sushy.TASK_STATE_RUNNING,
@@ -105,6 +114,85 @@ class RedfishFirmware(base.FirmwareInterface):
         """
         redfish_utils.parse_driver_info(task.node)
 
+    def _read_firmware_components(self, task, system=None, types=None):
+        """Read the firmware components of a node, with their versions.
+
+        :param task: a TaskManager instance.
+        :param system: the sushy System of the node, if already read.
+        :param types: the component types to read, among
+            ``redfish_utils.BIOS``, ``redfish_utils.BMC`` and
+            ``redfish_utils.NIC``, or None to read them all.
+        :returns: a list of dicts with the ``component``, its
+            ``current_version``, ``vendor``, ``model`` and
+            ``serial_number``.
+        """
+        settings = []
+        # NOTE(iurygregory): currently we will only retrieve BIOS and BMC
+        # firmware information through the redfish system and manager.
+
+        if system is None:
+            system = redfish_utils.get_system(task.node)
+
+        if types is None or redfish_utils.BIOS in types:
+            if system.bios_version:
+                bios_fw = {'component': redfish_utils.BIOS,
+                           'current_version': system.bios_version,
+                           'vendor': None, 'model': None,
+                           'serial_number': None}
+                settings.append(bios_fw)
+            else:
+                LOG.debug('Could not retrieve BiosVersion in node '
+                          '%(node_uuid)s system %(system)s',
+                          {'node_uuid': task.node.uuid,
+                           'system': system.identity})
+
+        # NOTE(iurygregory): normally we only relay on the System to
+        # perform actions, but to retrieve the BMC Firmware we need to
+        # access the Manager.
+        if types is None or redfish_utils.BMC in types:
+            try:
+                manager = redfish_utils.get_manager(task.node, system)
+                if manager.firmware_version:
+                    bmc_fw = {'component': redfish_utils.BMC,
+                              'current_version': manager.firmware_version,
+                              'vendor': None,
+                              'model': manager.model,
+                              'serial_number': None}
+                    settings.append(bmc_fw)
+                else:
+                    LOG.debug('Could not retrieve FirmwareVersion in node '
+                              '%(node_uuid)s manager %(manager)s',
+                              {'node_uuid': task.node.uuid,
+                               'manager': manager.identity})
+            except exception.RedfishError:
+                LOG.warning('No manager available to retrieve Firmware '
+                            'from the bmc of node %s', task.node.uuid)
+
+        if types is None or redfish_utils.NIC in types:
+            nic_components = None
+            try:
+                nic_components = self.retrieve_nic_components(task, system)
+            except (exception.RedfishError,
+                    sushy.exceptions.BadRequestError,
+                    sushy.exceptions.MissingAttributeError) as e:
+                # NOTE(janders) if an exception is raised, log a warning
+                # with exception details. This is important for HP hardware
+                # which at the time of writing this are known to return 400
+                # responses to GET NetworkAdapters while OS isn't fully booted
+                LOG.warning('Unable to access NetworkAdapters on node '
+                            '%(node_uuid)s, Error: %(error)s',
+                            {'node_uuid': task.node.uuid, 'error': e})
+            # NOTE(janders) if no exception is raised but no NICs are returned,
+            # state that clearly but in a lower severity message
+            if nic_components == []:
+                LOG.debug('Could not retrieve Firmware Package Version from '
+                          'NetworkAdapters on node %(node_uuid)s',
+                          {'node_uuid': task.node.uuid})
+            elif nic_components:
+                settings.extend(nic_components)
+
+        return settings
+
     @METRICS.timer('RedfishFirmware.cache_firmware_components')
     @base.clean_step(priority=0, requires_ramdisk=False)
     @base.service_step(priority=0, requires_ramdisk=False)
@@ -121,64 +209,7 @@ class RedfishFirmware(base.FirmwareInterface):
         """
 
         node_id = task.node.id
-        settings = []
-        # NOTE(iurygregory): currently we will only retrieve BIOS and BMC
-        # firmware information through the redfish system and manager.
-
-        system = redfish_utils.get_system(task.node)
-
-        if system.bios_version:
-            bios_fw = {'component': redfish_utils.BIOS,
-                       'current_version': system.bios_version,
-                       'vendor': None, 'model': None, 'serial_number': None}
-            settings.append(bios_fw)
-        else:
-            LOG.debug('Could not retrieve BiosVersion in node %(node_uuid)s '
-                      'system %(system)s', {'node_uuid': task.node.uuid,
-                                            'system': system.identity})
-
-        # NOTE(iurygregory): normally we only relay on the System to
-        # perform actions, but to retrieve the BMC Firmware we need to
-        # access the Manager.
-        try:
-            manager = redfish_utils.get_manager(task.node, system)
-            if manager.firmware_version:
-                bmc_fw = {'component': redfish_utils.BMC,
-                          'current_version': manager.firmware_version,
-                          'vendor': None,
-                          'model': manager.model,
-                          'serial_number': None}
-                settings.append(bmc_fw)
-            else:
-                LOG.debug('Could not retrieve FirmwareVersion in node '
-                          '%(node_uuid)s manager %(manager)s',
-                          {'node_uuid': task.node.uuid,
-                           'manager': manager.identity})
-        except exception.RedfishError:
-            LOG.warning('No manager available to retrieve Firmware '
-                        'from the bmc of node %s', task.node.uuid)
-
-        nic_components = None
-        try:
-            nic_components = self.retrieve_nic_components(task, system)
-        except (exception.RedfishError,
-                sushy.exceptions.BadRequestError,
-                sushy.exceptions.MissingAttributeError) as e:
-            # NOTE(janders) if an exception is raised, log a warning
-            # with exception details. This is important for HP hardware
-            # which at the time of writing this are known to return 400
-            # responses to GET NetworkAdapters while OS isn't fully booted
-            LOG.warning('Unable to access NetworkAdapters on node '
-                        '%(node_uuid)s, Error: %(error)s',
-                        {'node_uuid': task.node.uuid, 'error': e})
-        # NOTE(janders) if no exception is raised but no NICs are returned,
-        # state that clearly but in a lower severity message
-        if nic_components == []:
-            LOG.debug('Could not retrieve Firmware Package Version from '
-                      'NetworkAdapters on node %(node_uuid)s',
-                      {'node_uuid': task.node.uuid})
-        elif nic_components:
-            settings.extend(nic_components)
+        settings = self._read_firmware_components(task)
 
         if not settings:
             error_msg = (_('Cannot retrieve firmware for node %s: no '
@@ -316,6 +347,7 @@ class RedfishFirmware(base.FirmwareInterface):
         # component may be carried out after later components, and must
         # not be forgotten when the next component is submitted.
         self._clean_temp_fields(node)
+        self._record_version_before_update(task, settings[0])
         self._execute_firmware_update(node, update_service, settings)
 
         # Store updated settings and start time for overall timeout tracking
@@ -1015,6 +1047,7 @@ class RedfishFirmware(base.FirmwareInterface):
                 return
 
             settings.pop(0)
+            self._record_version_before_update(task, settings[0])
             self._execute_firmware_update(node,
                                           update_service,
                                           settings)
@@ -1615,12 +1648,19 @@ class RedfishFirmware(base.FirmwareInterface):
         node = task.node
         fw_upd = settings[0]
         self._record_lc_job(node, fw_upd)
+        before = self._observe_boot(node)
         fw_upd[VERIFY] = {
             VERIFY_REBOOT_TIME: timeutils.utcnow().isoformat(),
-            VERIFY_BEFORE: self._observe_boot(node),
+            VERIFY_BEFORE: before,
             VERIFY_NEW_BOOT: False,
             VERIFY_BOOT_PASSED: False,
         }
+        if not (before or {}).get('state'):
+            # Nothing will show when POST is over, but a firmware version
+            # other than the one before the update will show that the
+            # firmware has been applied.
+            fw_upd[VERIFY][VERIFY_VERSION_BEFORE] = fw_upd.get(
+                VERSION_BEFORE_UPDATE)
         # The reboot carries out the request.
         node.del_driver_internal_info(FIRMWARE_REBOOT_REQUESTED)
         self._save_updates(node, settings)
@@ -1655,7 +1695,9 @@ class RedfishFirmware(base.FirmwareInterface):
           to OSRunning while servicing. If that is not seen within
           ``[redfish]firmware_update_post_reboot_wait``, the update continues
           with a warning, since not every BMC shows it. A node that
-          reports no BootProgress waits that long.
+          reports no BootProgress waits that long, unless the firmware
+          version read since the reboot differs from the one before the
+          update.
 
         A task or Lifecycle Controller job still in progress is only
         bounded by ``[redfish]firmware_update_overall_timeout``.
@@ -1784,6 +1826,8 @@ class RedfishFirmware(base.FirmwareInterface):
         if not verify.get(VERIFY_BOOT_PASSED):
             if system is None:
                 waiting = _('its System could not be read')
+            elif self._version_changed(task, system, fw_upd, verify):
+                verify[VERIFY_BOOT_PASSED] = True
             else:
                 waiting = self._check_boot(node, system, verify)
                 verify[VERIFY_BOOT_PASSED] = waiting is None
@@ -1824,6 +1868,74 @@ class RedfishFirmware(base.FirmwareInterface):
             node.del_driver_internal_info(FIRMWARE_LC_JIDS)
 
         return waiting
+
+    def _read_firmware_version(self, task, component, system=None):
+        """Read the firmware version of a BIOS or NIC component.
+
+        :param task: a TaskManager instance
+        :param component: the component, as given in the settings
+        :param system: the sushy System, if already read
+        :returns: the version, or None if it cannot be read, or the
+            component is neither the BIOS nor a NIC.
+        """
+        component_type = redfish_utils.get_component_type(component)
+        if component_type not in (redfish_utils.BIOS, redfish_utils.NIC):
+            return None
+        try:
+            components = self._read_firmware_components(
+                task, system, types=(component_type,))
+        except (exception.RedfishError, sushy.exceptions.SushyError) as e:
+            LOG.debug('Unable to read the %(component)s firmware version of '
+                      'node %(node)s: %(error)s',
+                      {'component': component, 'node': task.node.uuid,
+                       'error': e})
+            return None
+        for fw in components:
+            if fw['component'] == component:
+                return fw['current_version']
+        return None
+
+    def _record_version_before_update(self, task, fw_upd):
+        """Record the firmware version of a component before updating it.
+
+        It is read before the update is submitted, as some BMCs report the
+        new version as soon as the update task completes, before the
+        reboot that applies it.
+
+        :param task: a TaskManager instance
+        :param fw_upd: the firmware update about to be submitted, updated
+            in place.
+        """
+        fw_upd[VERSION_BEFORE_UPDATE] = self._read_firmware_version(
+            task, fw_upd['component'])
+
+    def _version_changed(self, task, system, fw_upd, verify):
+        """Check whether the firmware version has changed since the update.
+
+        Only read where the node reports no BootProgress, so that nothing
+        else can show that the firmware has been applied. The version is
+        compared with the one read before the update was submitted. A BMC
+        that reports the new version before the reboot, as sushy-tools
+        does, ends the hold on the first poll after the reboot.
+
+        :param task: a TaskManager instance
+        :param system: the sushy System read in this poll.
+        :param fw_upd: the firmware update being applied.
+        :param verify: its ``VERIFY`` state.
+        :returns: True if a different version than before the update is
+            read now.
+        """
+        before = verify.get(VERIFY_VERSION_BEFORE)
+        if before is None:
+            return False
+        now = self._read_firmware_version(task, fw_upd['component'], system)
+        if now is None or now == before:
+            return False
+        LOG.debug('The %(component)s firmware version of node %(node)s has '
+                  'changed from %(old)s to %(new)s since the update.',
+                  {'component': fw_upd['component'],
+                   'node': task.node.uuid, 'old': before, 'new': now})
+        return True
 
     def _detect_reset(self, node, system, verify):
         """Check whether the host has reset since the reboot.

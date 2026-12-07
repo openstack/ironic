@@ -1,0 +1,11 @@
+---
+fixes:
+  - |
+    After rebooting a node whose BMC reports no BootProgress to apply BIOS or
+    NIC firmware, the Redfish firmware interface no longer always waits for
+    ``[redfish]firmware_update_post_reboot_wait``: it continues as soon as
+    the firmware version it reads differs from the one before the update.
+    That version is read before the update is submitted, as some BMCs, such
+    as sushy-tools, report the new version as soon as the update task
+    completes. An unchanged or unreadable version still waits for the full
+    time.
