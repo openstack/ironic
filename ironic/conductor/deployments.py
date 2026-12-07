@@ -420,7 +420,8 @@ def do_next_deploy_step(task, step_index):
                              '%(node)s (fast-track from inspection), '
                              'waiting for the next heartbeat to run '
                              'deploy step %(step)s.',
-                             {'node': node.uuid, 'step': step})
+                             {'node': node.uuid,
+                              'step': utils.sanitize_steps(step)})
                     node.set_driver_internal_info(
                         async_steps.SKIP_CURRENT_DEPLOY_STEP, False)
                     task.process_event('wait')
@@ -430,8 +431,10 @@ def do_next_deploy_step(task, step_index):
             # from deploy_utils already calls deploying_error_handler.
             if task.node.provision_state != states.DEPLOYFAIL:
                 log_msg = ('Node %(node)s failed deploy step %(step)s: '
-                           '%(err)s' % {'node': node.uuid,
-                                        'step': node.deploy_step, 'err': e})
+                           '%(err)s' % {
+                               'node': node.uuid,
+                               'step': utils.sanitize_steps(node.deploy_step),
+                               'err': e})
                 utils.deploying_error_handler(
                     task, log_msg,
                     _("Deploy step %(step)s failed: %(err)s.")
@@ -446,7 +449,9 @@ def do_next_deploy_step(task, step_index):
 
             log_msg = ('Node %(node)s failed deploy step %(step)s with '
                        'unexpected error: %(err)s' %
-                       {'node': node.uuid, 'step': node.deploy_step, 'err': e})
+                       {'node': node.uuid,
+                        'step': utils.sanitize_steps(node.deploy_step),
+                        'err': e})
             utils.deploying_error_handler(
                 task, log_msg,
                 _("Deploy step %(step)s failed with %(exc)s: %(err)s.")

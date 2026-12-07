@@ -943,6 +943,56 @@ class DoNextDeployStepTestCase(mgr_utils.ServiceSetUpMixin,
         mock_execute.assert_called_once_with(mock.ANY, mock.ANY,
                                              self.deploy_steps[0])
 
+    @mock.patch.object(conductor_utils, 'LOG', autospec=True)
+    @mock.patch('ironic.drivers.modules.fake.FakeDeploy.execute_deploy_step',
+                autospec=True)
+    def test_do_next_deploy_step_execute_fail_log_hides_args(
+            self, mock_execute, mock_log):
+        step = dict(self.deploy_steps[0], args={'password': 'secret'})
+        node = obj_utils.create_test_node(
+            self.context, driver='fake-hardware',
+            driver_internal_info={'deploy_step_index': None,
+                                  'deploy_steps': [step]},
+            provision_state=states.DEPLOYING,
+            target_provision_state=states.ACTIVE,
+            last_error=None,
+            deploy_step={})
+        mock_execute.side_effect = Exception('boom')
+
+        task = task_manager.TaskManager(self.context, node.uuid)
+        deployments.do_next_deploy_step(task, 0)
+
+        self.assertTrue(mock_log.error.called)
+        for call in mock_log.method_calls:
+            self.assertNotIn('secret', str(call))
+
+    @mock.patch.object(deployments, 'LOG', autospec=True)
+    @mock.patch('ironic.drivers.modules.fake.FakeDeploy.execute_deploy_step',
+                autospec=True)
+    def test_do_next_deploy_step_no_agent_url_log_hides_args(
+            self, mock_execute, mock_log):
+        step = dict(self.deploy_steps[0], args={'password': 'secret'})
+        node = obj_utils.create_test_node(
+            self.context, driver='fake-hardware',
+            driver_internal_info={'deploy_step_index': None,
+                                  'deploy_steps': [step]},
+            provision_state=states.DEPLOYING,
+            target_provision_state=states.ACTIVE,
+            last_error=None,
+            deploy_step={})
+        mock_execute.side_effect = exception.AgentConnectionFailed(
+            reason='failed')
+
+        with task_manager.acquire(
+                self.context, node.uuid, shared=False) as task:
+            deployments.do_next_deploy_step(task, 0)
+
+        node.refresh()
+        self.assertEqual(states.DEPLOYWAIT, node.provision_state)
+        self.assertTrue(mock_log.info.called)
+        for call in mock_log.method_calls:
+            self.assertNotIn('secret', str(call))
+
     def test_do_next_deploy_step_execute_ironic_exception(self):
         self._do_next_deploy_step_execute_fail(
             exception.IronicException('foo'), False, False)

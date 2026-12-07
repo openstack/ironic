@@ -24,6 +24,7 @@ from typing import Any
 from typing import NoReturn
 
 from oslo_log import log
+from oslo_utils import strutils
 
 from ironic.common import async_steps
 from ironic.common import dhcp_factory
@@ -288,7 +289,8 @@ def _get_completed_command(task, commands, step_type):
     current_step = getattr(task.node, '%s_step' % step_type)
     if last_command['command_status'] == 'RUNNING':
         LOG.debug('%(type)s step still running for node %(node)s: %(step)s',
-                  {'step': last_step, 'node': task.node.uuid,
+                  {'step': manager_utils.sanitize_steps(last_step),
+                   'node': task.node.uuid,
                    'type': step_type.capitalize()})
         return
     elif (last_command['command_status'] == 'SUCCEEDED'
@@ -298,8 +300,10 @@ def _get_completed_command(task, commands, step_type):
         LOG.debug('%(type)s step %(step)s is not currently running for node '
                   '%(node)s. Not yet started or an out-of-band step is in '
                   'progress. The last finished step is %(previous)s.',
-                  {'step': current_step, 'node': task.node.uuid,
-                   'type': step_type.capitalize(), 'previous': last_step})
+                  {'step': manager_utils.sanitize_steps(current_step),
+                   'node': task.node.uuid,
+                   'type': step_type.capitalize(),
+                   'previous': manager_utils.sanitize_steps(last_step)})
         return
     else:
         return last_command
@@ -1062,7 +1066,9 @@ class AgentBaseMixin(object):
             LOG.info('During manual cleaning, node %(node)s detected '
                      'a clean version mismatch. Re-executing and '
                      'continuing from current step %(step)s.',
-                     {'node': node.uuid, 'step': node.clean_step})
+                     {'node': node.uuid,
+                      'step': manager_utils.sanitize_steps(
+                          node.clean_step)})
 
             node.set_driver_internal_info(
                 async_steps.SKIP_CURRENT_CLEAN_STEP, False)
@@ -1131,8 +1137,13 @@ class AgentBaseMixin(object):
         command = _get_completed_command(task, agent_commands, step_type)
         LOG.debug('%(type)s command status for node %(node)s on step %(step)s:'
                   ' %(command)s', {'node': node.uuid,
-                                   'step': current_step,
-                                   'command': command,
+                                   'step': manager_utils.sanitize_steps(
+                                       current_step),
+                                   # The command result echoes the step.
+                                   'command': (
+                                       strutils.mask_dict_password(
+                                           command, "******")
+                                       if command else command),
                                    'type': step_type})
         if not command:
             # Agent command in progress
@@ -1157,7 +1168,7 @@ class AgentBaseMixin(object):
                           'hook %(method)s for %(type)s step %(step)s',
                           {'method': step_hook.__name__,
                            'node': node.uuid,
-                           'step': current_step,
+                           'step': manager_utils.sanitize_steps(current_step),
                            'type': step_type})
                 try:
                     step_hook(task, command)
