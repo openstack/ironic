@@ -394,12 +394,6 @@ def do_next_deploy_step(task, step_index):
             task.process_event('wait')
             return
         except exception.IronicException as e:
-            utils.log_step_flow_history(
-                node=node, flow=utils.StepFlow.DEPLOYMENT,
-                steps=node.driver_internal_info.get("deploy_steps", []),
-                status="end", aborted_step=step.get("step"),
-            )
-
             if isinstance(e, exception.AgentConnectionFailed):
                 if task.node.driver_internal_info.get(
                         async_steps.DEPLOYMENT_REBOOT):
@@ -421,6 +415,14 @@ def do_next_deploy_step(task, step_index):
                         async_steps.SKIP_CURRENT_DEPLOY_STEP, False)
                     task.process_event('wait')
                     return
+
+            # Recoverable waits above must not record an aborted deployment:
+            # doing so sets last_error and disables fast-track on the retry.
+            utils.log_step_flow_history(
+                node=node, flow=utils.StepFlow.DEPLOYMENT,
+                steps=node.driver_internal_info.get("deploy_steps", []),
+                status="end", aborted_step=step.get("step"),
+            )
 
             # Avoid double handling of failures. For example, set_failed_state
             # from deploy_utils already calls deploying_error_handler.
