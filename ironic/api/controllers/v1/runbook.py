@@ -26,6 +26,7 @@ from ironic.api.controllers.v1 import notification_utils as notify
 from ironic.api.controllers.v1 import utils as api_utils
 from ironic.api import method
 from ironic.api.schemas import common
+from ironic.api import validation
 from ironic.common import args
 from ironic.common import exception
 from ironic.common.i18n import _
@@ -386,6 +387,7 @@ class RunbooksController(rest.RestController):
     @METRICS.timer('RunbooksController.post')
     @method.expose(status_code=http_client.CREATED)
     @method.body('runbook')
+    @validation.request_query_schema(common.empty_query)
     def post(self, runbook):
         """Create a new runbook.
 
