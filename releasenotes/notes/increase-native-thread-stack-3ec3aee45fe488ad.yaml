@@ -1,0 +1,10 @@
+---
+fixes:
+  - |
+    Increases the default native thread stack size from 128 KiB to 256 KiB.
+    Driver imports during conductor startup can exhaust the smaller stack
+    with Python 3.14, raising ``RecursionError`` or
+    ``MemoryError: Parser stack overflowed`` and preventing the conductor
+    from starting. The ``IRONIC_THREAD_STACK_SIZE`` environment variable
+    continues to override the default; setting it to ``0`` selects the
+    platform default stack size.
