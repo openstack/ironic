@@ -336,8 +336,93 @@ class RegistrySessionHelper(object):
         return requests.auth.HTTPBasicAuth(username, password)
 
     @staticmethod
-    def get_bearer_token(session, username=None, password=None,
+    def get_bearer_token(session, image_url, username=None, password=None,
                          realm=None, service=None, scope=None):
+        """Request a bearer token from the remote registry's auth realm.
+
+        Bearer token authentication as utilized by OCI distribution
+        registries is built upon a nonstandard extension of the HTTP
+        authentication specification. The realm is not an opaque
+        protection space label, as it is with basic and digest
+        authentication, but is instead the URL of the remote token
+        issuance endpoint, and the service identifies the service which
+        the requested token is valid for. As the remote endpoint
+        controls both values, the conveyed challenge is only accepted
+        as conveyed when the host of the image source is trusted
+        through the ``[oci]secure_cdn_registries`` configuration, as
+        trusting the image source host already implies trusting it
+        with any authentication material conveyed for it. Otherwise
+        the realm must point back at the host of the image source and
+        a conveyed service must match the image source host as well;
+        a service which is not conveyed is not evaluated.
+
+        :param session: The requests session to utilize for the request.
+        :param username: The username to authenticate with, if utilized.
+        :param password: The password or pre-shared credential, if utilized.
+        :param realm: The authentication realm URL as conveyed by the
+                      remote registry.
+        :param service: The service identifier as conveyed by the remote
+                        registry, if conveyed. Unless the image source
+                        host is trusted, a conveyed service must match
+                        the host of the image source.
+        :param scope: The requested access scope for the token.
+        :param image_url: The image URL the authentication is being
+                          performed for. Utilized to protect against a
+                          realm which directs authentication to a host
+                          other than the image source host.
+        :raises: AttributeError when the auth response contains no token or
+                 the conveyed realm is missing or is not an absolute URL.
+        :raises: ImageAuthenticationRealmHostMismatch when the host of the
+                 realm does not match the host of the image source and the
+                 image source host is not trusted through the
+                 ``[oci]secure_cdn_registries`` configuration.
+        :raises: ImageAuthenticationServiceMismatch when a conveyed
+                 service does not match the host of the image source and
+                 the image source host is not trusted through the
+                 ``[oci]secure_cdn_registries`` configuration.
+        """
+        if not realm:
+            raise AttributeError(
+                'The remote registry conveyed a bearer authentication '
+                'challenge without a realm. Unable to proceed with '
+                'authentication.')
+        realm_url = parse.urlparse(realm)
+        if not realm_url.netloc:
+            # A realm conveyed without a scheme, such as
+            # "registry.example.com/token", parses as a path and not as
+            # a host, so it cannot be evaluated for host trust.
+            raise AttributeError(
+                'The authentication realm conveyed by the remote registry '
+                '(%s) is not an absolute URL. Unable to proceed with '
+                'authentication.' % realm)
+        image_parsed = parse.urlparse(image_url)
+        image_netloc = image_parsed.netloc
+        if RegistrySessionHelper._is_trusted_cdn_host(
+                image_parsed.hostname):
+            # The image source host is explicitly trusted, so the
+            # conveyed authentication challenge is accepted as
+            # conveyed. Trusting the image source host implies trusting
+            # the authentication material it directs us to convey, as
+            # any credential for the image source host is already
+            # conveyed to the image source host itself.
+            LOG.debug('Authentication challenge for trusted image source '
+                      'host %s accepted as conveyed.', image_netloc)
+        else:
+            # The image source host is not explicitly trusted, so the
+            # conveyed authentication challenge must be consistent with
+            # the image source: the realm must point back at the host
+            # of the image source, and a conveyed service must match
+            # the image source host as well. A service which is not
+            # conveyed is not evaluated.
+            if realm_url.netloc != image_netloc:
+                raise exception.ImageAuthenticationRealmHostMismatch(
+                    realm_host=realm_url.netloc,
+                    image_host=image_netloc)
+            if service and service != image_netloc:
+                raise exception.ImageAuthenticationServiceMismatch(
+                    service=service,
+                    image_host=image_netloc)
+
         auth = None
         token_param = {}
         if service:
@@ -359,9 +444,13 @@ class RegistrySessionHelper(object):
                       'credential to authenticate to the remote registry.')
             auth = RegistrySessionHelper._preshared_cred_to_auth(password)
         else:
-            realm_url = parse.urlparse(realm)
+            # The authentication configuration is keyed by the host of
+            # the image source, matching how the configuration file is
+            # written and how the agent consumes it, and not by the
+            # realm host which may legitimately differ for a trusted
+            # image source host.
             local_token = RegistrySessionHelper.get_token_from_config(
-                realm_url.netloc)
+                image_netloc)
             if local_token:
                 LOG.debug('Using a locally configured pre-shared key '
                           'for authentication to the remote registry.')
@@ -475,6 +564,15 @@ class OciClient(object):
         :raises: ImageServiceAuthenticationRequired when the remote Container
                  registry requires authentication but we do not have a
                  credentials.
+        :raises: ImageAuthenticationRealmHostMismatch when the remote registry
+                 directs authentication to a realm on a host other than the
+                 host of the image source, unless the image source host is
+                 trusted through the [oci]secure_cdn_registries
+                 configuration.
+        :raises: ImageAuthenticationServiceMismatch when the remote registry
+                 conveys a service which does not match the host of the
+                 image source, unless the image source host is trusted
+                 through the [oci]secure_cdn_registries configuration.
         """
         parsed_url = self._image_to_url(image_url)
         image, tag = self._image_tag_from_url(parsed_url)
@@ -523,6 +621,7 @@ class OciClient(object):
             LOG.debug('Using bearer token auth')
             token = RegistrySessionHelper.get_bearer_token(
                 self.session,
+                image_url,
                 username=username,
                 password=password,
                 realm=realm,
@@ -544,7 +643,7 @@ class OciClient(object):
             )
         else:
             raise AttributeError(
-                'Unknown www-authenticate value: %s', www_auth)
+                'Unknown www-authenticate value: %s' % www_auth)
         auth_header = '%s %s' % (auth_type, token)
         self.session.headers['Authorization'] = auth_header
         # Set a cached Authorization token value so we can extract it
