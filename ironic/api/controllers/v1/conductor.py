@@ -106,7 +106,7 @@ class ConductorsController(rest.RestController):
 
     @METRICS.timer('ConductorsController.get_all')
     @method.expose()
-    @validation.api_version(min_version=versions.MINOR_49_CONDUCTORS)
+    @validation.api_version(versions.MINOR_49_CONDUCTORS)
     @args.validate(marker=args.host_port, limit=args.integer,
                    sort_key=args.string, sort_dir=args.string,
                    fields=args.string_list, detail=args.boolean)
@@ -146,7 +146,7 @@ class ConductorsController(rest.RestController):
 
     @METRICS.timer('ConductorsController.get_one')
     @method.expose()
-    @validation.api_version(min_version=versions.MINOR_49_CONDUCTORS)
+    @validation.api_version(versions.MINOR_49_CONDUCTORS)
     @args.validate(hostname=args.host_port, fields=args.string_list)
     @validation.request_parameter_schema(schema.show_request_parameter)
     @validation.request_query_schema(schema.show_request_query)

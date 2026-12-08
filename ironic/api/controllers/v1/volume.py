@@ -70,7 +70,7 @@ class VolumeController(rest.RestController):
         self.parent_node_ident = node_ident
 
     @method.expose()
-    @validation.api_version(min_version=versions.MINOR_32_VOLUME)
+    @validation.api_version(versions.MINOR_32_VOLUME)
     @validation.response_body_schema(schema.get_response_body)
     def get(self):
         if not api_utils.allow_volume():

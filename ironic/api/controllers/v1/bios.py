@@ -68,7 +68,7 @@ class NodeBiosController(rest.RestController):
 
     @METRICS.timer('NodeBiosController.get_all')
     @method.expose()
-    @validation.api_version(min_version=versions.MINOR_40_BIOS_INTERFACE)
+    @validation.api_version(versions.MINOR_40_BIOS_INTERFACE)
     # TODO(stephenfin): We are currently using this for side-effects to e.g.
     # convert a CSV string to an array or a string to an integer. We should
     # probably rename this decorator or provide a separate, simpler decorator.
@@ -96,7 +96,7 @@ class NodeBiosController(rest.RestController):
 
     @METRICS.timer('NodeBiosController.get_one')
     @method.expose()
-    @validation.api_version(min_version=versions.MINOR_40_BIOS_INTERFACE)
+    @validation.api_version(versions.MINOR_40_BIOS_INTERFACE)
     @validation.request_parameter_schema(schema.show_request_parameter)
     @validation.request_query_schema(schema.show_request_query)
     @validation.response_body_schema(schema.show_response_body, None, 73)

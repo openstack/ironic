@@ -71,7 +71,7 @@ class NodeFirmwareController(rest.RestController):
     # a separate, simpler decorator.
     @args.validate(fields=args.string_list)
     @validation.api_version(
-        min_version=versions.MINOR_86_FIRMWARE_INTERFACE,
+        versions.MINOR_86_FIRMWARE_INTERFACE,
         message=_('The API version does not allow node firmware'),
     )
     @validation.request_query_schema(schema.index_request_query, 86)

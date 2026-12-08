@@ -299,7 +299,7 @@ class PortgroupsController(pecan.rest.RestController):
 
     @METRICS.timer('PortgroupsController.get_all')
     @method.expose()
-    @validation.api_version(min_version=versions.MINOR_23_PORTGROUPS)
+    @validation.api_version(versions.MINOR_23_PORTGROUPS)
     # TODO(stephenfin): We are currently using this for side-effects to e.g.
     # convert a CSV string to an array or a string to an integer. We should
     # probably rename this decorator or provide a separate, simpler decorator.
@@ -361,7 +361,7 @@ class PortgroupsController(pecan.rest.RestController):
 
     @METRICS.timer('PortgroupsController.detail')
     @method.expose()
-    @validation.api_version(min_version=versions.MINOR_23_PORTGROUPS)
+    @validation.api_version(versions.MINOR_23_PORTGROUPS)
     # TODO(stephenfin): We are currently using this for side-effects to e.g.
     # convert a CSV string to an array or a string to an integer. We should
     # probably rename this decorator or provide a separate, simpler decorator.
@@ -414,7 +414,7 @@ class PortgroupsController(pecan.rest.RestController):
 
     @METRICS.timer('PortgroupsController.get_one')
     @method.expose()
-    @validation.api_version(min_version=versions.MINOR_23_PORTGROUPS)
+    @validation.api_version(versions.MINOR_23_PORTGROUPS)
     # TODO(stephenfin): We are currently using this for side-effects to e.g.
     # convert a CSV string to an array or a string to an integer. We should
     # probably rename this decorator or provide a separate, simpler decorator.
@@ -445,7 +445,7 @@ class PortgroupsController(pecan.rest.RestController):
     @METRICS.timer('PortgroupsController.post')
     @method.expose(status_code=http_client.CREATED)
     @method.body('portgroup')
-    @validation.api_version(min_version=versions.MINOR_23_PORTGROUPS)
+    @validation.api_version(versions.MINOR_23_PORTGROUPS)
     @args.validate(portgroup=PORTGROUP_VALIDATOR)
     @validation.request_body_schema(schema.create_request_body)
     @validation.response_body_schema(schema.create_response_body)
@@ -516,7 +516,7 @@ class PortgroupsController(pecan.rest.RestController):
     @METRICS.timer('PortgroupsController.patch')
     @method.expose()
     @method.body('patch')
-    @validation.api_version(min_version=versions.MINOR_23_PORTGROUPS)
+    @validation.api_version(versions.MINOR_23_PORTGROUPS)
     @args.validate(patch=args.patch)
     @validation.request_parameter_schema(schema.update_request_parameter)
     @validation.request_body_schema(schema.update_request_body)
@@ -608,7 +608,7 @@ class PortgroupsController(pecan.rest.RestController):
 
     @METRICS.timer('PortgroupsController.delete')
     @method.expose(status_code=http_client.NO_CONTENT)
-    @validation.api_version(min_version=versions.MINOR_23_PORTGROUPS)
+    @validation.api_version(versions.MINOR_23_PORTGROUPS)
     @validation.request_parameter_schema(schema.delete_request_parameter)
     @validation.request_query_schema(common.empty_query)
     def delete(self, portgroup_ident):
