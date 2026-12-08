@@ -587,13 +587,6 @@ class NodeAllocationController(pecan.rest.RestController):
 
     invalid_sort_key_list = ['extra', 'candidate_nodes', 'traits']
 
-    @pecan.expose()
-    def _route(self, args, request=None):
-        if not api_utils.allow_allocations():
-            raise webob_exc.HTTPNotFound(_(
-                "The API version does not allow allocations"))
-        return super(NodeAllocationController, self)._route(args, request)
-
     def __init__(self, node_ident):
         super(NodeAllocationController, self).__init__()
         self.parent_node_ident = node_ident
@@ -601,6 +594,10 @@ class NodeAllocationController(pecan.rest.RestController):
 
     @METRICS.timer('NodeAllocationController.get_all')
     @method.expose()
+    @validation.api_version(
+        versions.MINOR_52_ALLOCATION,
+        message=_('The API version does not allow allocations'),
+    )
     @args.validate(fields=args.string_list)
     def get_all(self, fields=None):
         """Get all allocations.
@@ -624,6 +621,10 @@ class NodeAllocationController(pecan.rest.RestController):
 
     @METRICS.timer('NodeAllocationController.delete')
     @method.expose(status_code=http_client.NO_CONTENT)
+    @validation.api_version(
+        versions.MINOR_52_ALLOCATION,
+        message=_('The API version does not allow allocations'),
+    )
     def delete(self):
         """Delete an allocation."""
         context = api.request.context
