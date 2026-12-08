@@ -200,7 +200,7 @@ def _step_id(step):
     :param step: a step dict, or None or an empty dict if there is none.
     :returns: the step ID, or 'unknown' if there is none.
     """
-    return conductor_steps.step_id(step) if step else 'unknown'
+    return manager_utils.step_id(step) if step else 'unknown'
 
 
 def _post_step_reboot(task, step_type):
@@ -325,7 +325,7 @@ def log_and_raise_deployment_error(task, msg, collect_logs=True, exc=None):
                      and not isinstance(exc, exception.IronicException))
 
     # Replicate the logic in do_next_deploy_step to prepend the current step
-    step_id = (conductor_steps.step_id(task.node.deploy_step)
+    step_id = (manager_utils.step_id(task.node.deploy_step)
                if task.node.deploy_step else None)
     if step_id and step_id not in msg:
         msg = _("Deploy step %(step)s failed: %(err)s") % {
@@ -1153,7 +1153,7 @@ class AgentBaseMixin(object):
                      '%(err)s') %
                    {'node': node.uuid,
                     'err': agent_client.get_command_error(command),
-                    'step': conductor_steps.step_id(current_step),
+                    'step': manager_utils.step_id(current_step),
                     'type': step_type.capitalize()})
             return _step_failure_handler(task, msg, step_type)
         # NOTE(dtantsur): VERSION_MISMATCH is a new alias for

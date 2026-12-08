@@ -524,6 +524,18 @@ def provisioning_error_handler(e, node, provision_state,
                      'tgt_prov_state': target_provision_state})
 
 
+def step_id(step):
+    """Return the 'ID' of a step.
+
+    The ID is a string, <interface>.<step>. It names the step without its
+    arguments, so it is safe to use in messages that may reach last_error.
+
+    :param step: the step dictionary.
+    :return: the step's ID string.
+    """
+    return '.'.join([step['interface'], step['step']])
+
+
 def cleanup_cleanwait_timeout(task):
     """Cleanup a cleaning task after timeout.
 
@@ -532,16 +544,12 @@ def cleanup_cleanwait_timeout(task):
     # NOTE(TheJulia): In this case, we should have really already started
     # cleaning, because in theory we have a clean step. We might want
     # to slightly shift if there is no step?
-    # NOTE: conductor steps imports this module, so import it here.
-    from ironic.conductor import steps as conductor_steps
-
     step = task.node.clean_step
     last_error = (_("Node failed to complete cleaning, timeout reached. "
                     "Please check if the ramdisk responsible for the "
                     "cleaning is running on the node. Failed on step "
                     "%(step)s.") %
-                  {'step': (conductor_steps.step_id(step) if step
-                            else 'unknown')})
+                  {'step': step_id(step) if step else 'unknown'})
     logmsg = ("Cleaning for node %(node)s failed. %(error)s" %
               {'node': task.node.uuid, 'error': last_error})
     # NOTE(rloo): this is called from the periodic task for cleanwait timeouts,
@@ -631,16 +639,12 @@ def cleanup_servicewait_timeout(task):
 
     :param task: a TaskManager instance.
     """
-    # NOTE: conductor steps imports this module, so import it here.
-    from ironic.conductor import steps as conductor_steps
-
     step = task.node.service_step
     last_error = (_("Node failed to complete servicing, timeout reached. "
                     "Please check if the ramdisk responsible for the "
                     "servicing is running on the node. Failed on step "
                     "%(step)s.") %
-                  {'step': (conductor_steps.step_id(step) if step
-                            else 'unknown')})
+                  {'step': step_id(step) if step else 'unknown'})
     logmsg = ("Servicing for node %(node)s failed. %(error)s" %
               {'node': task.node.uuid, 'error': last_error})
     # NOTE(janders): this is called from the periodic task for servicewait

@@ -333,7 +333,7 @@ def do_next_clean_step(task, step_index, disable_ramdisk=None):
             msg = (_('Node %(node)s failed step %(step)s: '
                      '%(exc)s') %
                    {'node': node.uuid, 'exc': e,
-                    'step': conductor_steps.step_id(step)})
+                    'step': utils.step_id(step)})
             if not disable_ramdisk:
                 driver_utils.collect_ramdisk_logs(task.node, label='cleaning')
             utils.cleaning_error_handler(task, msg, traceback=True)
@@ -461,7 +461,7 @@ def get_last_error(node):
     if node.clean_step:
         last_error += (
             _(' during or after the completion of step "%s"')
-            % conductor_steps.step_id(node.clean_step)
+            % utils.step_id(node.clean_step)
         )
     return last_error
 
