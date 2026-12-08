@@ -27,6 +27,8 @@ from ironic.networking.utils import parse_vlan_ranges
 devices = importutils.try_import('networking_generic_switch.devices')
 device_utils = importutils.try_import(
     'networking_generic_switch.devices.utils')
+ngs_config = importutils.try_import('networking_generic_switch.config')
+ngs_exceptions = importutils.try_import('networking_generic_switch.exceptions')
 
 VALID_PORT_MODES = ['access', 'trunk', 'hybrid']
 VALID_TRUNK_MODES = ['trunk', 'hybrid']
@@ -77,15 +79,23 @@ class GenericSwitchDriver(SwitchDriverBase):
     def __init__(self, *args, **kwargs):
         """Perform driver initialization.
 
-        Initialize the driver and load all configured switch devices
-        using the same devices module as GenericSwitchDriver.
+        Initialize the driver and load each configured switch device.
         """
         super(GenericSwitchDriver, self).__init__()
-        if devices is None:
+        if devices is None or ngs_config is None or ngs_exceptions is None:
             # Import failed, handle gracefully
             raise ImportError("networking_generic_switch not imported")
 
-        self._devices = devices.get_devices()
+        self._devices = {}
+        for name, config in ngs_config.get_devices().items():
+            device_type = config.get('device_type', '')
+            try:
+                self._devices[name] = devices.device_manager(config, name)
+            except ngs_exceptions.GenericSwitchEntrypointLoadError:
+                LOG.warning(
+                    "Skipping switch '%s': could not load device type '%s'",
+                    name, device_type,
+                )
 
         if self._devices:
             LOG.info('Devices have been loaded: %s',

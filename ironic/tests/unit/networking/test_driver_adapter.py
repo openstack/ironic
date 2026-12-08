@@ -13,6 +13,7 @@
 
 """Unit tests for ironic.networking.switch_drivers.driver_adapter"""
 
+import configparser
 import os
 from unittest import mock
 
@@ -22,6 +23,7 @@ from oslo_config import cfg
 from ironic.common import exception
 from ironic.drivers.modules.switch.base import BaseTranslator
 from ironic.drivers.modules.switch.base import NoOpSwitchDriver
+from ironic.drivers.modules.switch import generic_switch
 from ironic.networking.switch_drivers import driver_adapter
 from ironic.tests import base
 
@@ -149,15 +151,26 @@ class NetworkingDriverAdapterTestCase(base.TestCase):
         )
         mock_exists.assert_called_once_with(self.switch_config_path)
 
-    @mock.patch.object(driver_adapter.NetworkingDriverAdapter,
-                       '_extract_switch_sections', autospec=True)
-    def test_preprocess_config_no_switches(self, mock_extract):
+    def test_preprocess_config_no_switches(self):
         """Test preprocess_config method with no switch sections."""
-        mock_extract.return_value = {}
-
         result = self.adapter.preprocess_config(self.output_config_path)
 
         self.assertEqual(0, result)
+        self.assertFalse(os.path.exists(self.output_config_path))
+
+    @mock.patch.object(CONF, 'reload_config_files', autospec=True)
+    def test_preprocess_config_clears_output_if_no_switches(self, mock_reload):
+        with open(self.output_config_path, 'w', encoding='utf-8') as stream:
+            stream.write('[genericswitch:old]\n'
+                         'device_type = netmiko_cisco_ios\n')
+
+        count = self.adapter.preprocess_config(self.output_config_path)
+
+        self.assertEqual(0, count)
+        output = configparser.ConfigParser()
+        output.read(self.output_config_path)
+        self.assertEqual([], output.sections())
+        mock_reload.assert_called_once_with()
 
     @mock.patch.object(driver_adapter.NetworkingDriverAdapter,
                        '_extract_switch_sections', autospec=True)
@@ -367,43 +380,59 @@ class NetworkingDriverAdapterTestCase(base.TestCase):
                           self.adapter.preprocess_config,
                           self.output_config_path)
 
-    @mock.patch.object(driver_adapter.NetworkingDriverAdapter,
-                       '_extract_switch_sections', autospec=True)
-    def test_preprocess_config_unknown_driver_type(self, mock_extract):
-        """Test preprocess_config with unknown driver type."""
-        mock_extract.return_value = {
-            'switch1': {
-                'driver_type': 'unknown_driver',
-                'device_type': 'netmiko_cisco_ios',
-                'address': '192.168.1.1',
-                'username': 'admin',
-                'password': 'secret',
-                'mac_address': '00:11:22:33:44:55'
-            }
+    def test_preprocess_config_skips_invalid_switches(self):
+        self.adapter.register_translator(
+            'generic-switch', generic_switch.GenericSwitchTranslator())
+        valid = {
+            'driver_type': 'generic-switch',
+            'device_type': 'netmiko_cisco_ios',
+            'address': '192.168.1.1',
+            'username': 'admin',
+            'password': 'secret',
+            'mac_address': '00:11:22:33:44:55',
         }
+        source = configparser.ConfigParser()
+        source.read_dict({
+            'switch:unknown-driver': dict(valid, driver_type='typo'),
+            'switch:missing-fields': {'driver_type': 'generic-switch'},
+            'switch:invalid-vlan': dict(valid, allowed_vlans='5000'),
+            'switch:valid': valid,
+        })
+        with open(self.switch_config_path, 'w', encoding='utf-8') as stream:
+            source.write(stream)
 
-        # No translator registered for 'unknown_driver'
-        # Should fail validation before reaching translator
-        self.assertRaises(exception.NetworkError,
-                          self.adapter.preprocess_config,
-                          self.output_config_path)
+        with mock.patch.object(driver_adapter.LOG, 'warning',
+                               autospec=True) as warn:
+            count = self.adapter.preprocess_config(self.output_config_path)
 
-    @mock.patch.object(driver_adapter.NetworkingDriverAdapter,
-                       '_extract_switch_sections', autospec=True)
-    def test_preprocess_config_validation_fails(self, mock_extract):
-        """Test preprocess_config with validation failure."""
-        mock_extract.return_value = {
-            'switch1': {
-                'driver_type': 'generic-switch',
-                # Missing required fields
-                'address': '192.168.1.1'
-            }
-        }
+        self.assertEqual(1, count)
+        messages = [
+            call.args[0] % call.args[1:] for call in warn.call_args_list
+        ]
+        self.assertEqual(3, len(messages))
+        self.assertIn("Skipping switch 'unknown-driver'", messages[0])
+        self.assertIn("driver type 'typo'", messages[0])
+        self.assertIn("Skipping switch 'missing-fields'", messages[1])
+        self.assertIn("missing required fields", messages[1])
+        self.assertIn("Skipping switch 'invalid-vlan'", messages[2])
+        self.assertIn("VLAN ID must be between 1 and 4094", messages[2])
+        output = configparser.ConfigParser()
+        output.read(self.output_config_path)
+        self.assertEqual(['genericswitch:valid'], output.sections())
 
-        # Should fail validation before reaching translator
-        self.assertRaises(exception.NetworkError,
-                          self.adapter.preprocess_config,
-                          self.output_config_path)
+    def test_preprocess_config_clears_output_if_all_switches_are_invalid(self):
+        with open(self.switch_config_path, 'w', encoding='utf-8') as stream:
+            stream.write('[switch:old]\ndriver_type = typo\n')
+        with open(self.output_config_path, 'w', encoding='utf-8') as stream:
+            stream.write('[genericswitch:old]\n'
+                         'device_type = netmiko_cisco_ios\n')
+
+        count = self.adapter.preprocess_config(self.output_config_path)
+
+        self.assertEqual(0, count)
+        output = configparser.ConfigParser()
+        output.read(self.output_config_path)
+        self.assertEqual([], output.sections())
 
     @mock.patch('glob.glob', autospec=True)
     def test__config_files_with_config_dir(self, mock_glob):
@@ -479,24 +508,28 @@ class NetworkingDriverAdapterTestCase(base.TestCase):
         }
         self.assertEqual(expected, result)
 
-    @mock.patch(
-        'ironic.networking.switch_drivers.driver_adapter.cfg.ConfigParser',
-        autospec=True)
-    def test__extract_switch_sections_parse_error(self, mock_parser_class):
-        """Test _extract_switch_sections with config parse error."""
-        # Create a mock parser that raises an exception when parse() is called
-        def mock_parser_init(config_file, sections_dict):
-            parser = mock.Mock()
-            parser.parse.side_effect = Exception("Parse error")
-            return parser
+    @mock.patch.object(driver_adapter.LOG, 'exception', autospec=True)
+    @mock.patch.object(CONF, 'reload_config_files', autospec=True)
+    def test_preprocess_config_parse_error_preserves_output(
+            self, mock_reload, log_error):
+        with open(self.switch_config_path, 'w', encoding='utf-8') as stream:
+            stream.write('[switch:old]\npassword missing-equals-secret\n')
+        previous = '[genericswitch:old]\ndevice_type = netmiko_cisco_ios\n'
+        with open(self.output_config_path, 'w', encoding='utf-8') as stream:
+            stream.write(previous)
 
-        mock_parser_class.side_effect = mock_parser_init
+        error = self.assertRaises(exception.NetworkError,
+                                  self.adapter.preprocess_config,
+                                  self.output_config_path)
 
-        result = self.adapter._extract_switch_sections(
-            '/etc/ironic/ironic.conf'
-        )
-
-        self.assertEqual({}, result)
+        self.assertIn(self.switch_config_path, str(error))
+        self.assertIn('line 2', str(error))
+        self.assertNotIn('missing-equals-secret', str(error))
+        log_error.assert_called_once()
+        self.assertNotIn('missing-equals-secret', str(log_error.call_args))
+        with open(self.output_config_path, encoding='utf-8') as stream:
+            self.assertEqual(previous, stream.read())
+        mock_reload.assert_not_called()
 
     @mock.patch('os.replace', autospec=True)
     @mock.patch('os.fdopen', autospec=True)

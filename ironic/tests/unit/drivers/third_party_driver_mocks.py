@@ -36,6 +36,12 @@ from ironic.tests.unit.drivers import third_party_driver_mock_specs \
     as mock_specs
 
 
+class MockKwargsException(Exception):
+    def __init__(self, *args, **kwargs):
+        super(MockKwargsException, self).__init__(*args)
+        self.kwargs = kwargs
+
+
 # IPMITool driver checks the system for presence of 'ipmitool' binary during
 # __init__. We bypass that check in order to run the unit tests, which do not
 # depend on 'ipmitool' being on the system.
@@ -63,11 +69,14 @@ if not networking_generic_switch:
         spec_set=mock_specs.NETWORKING_GENERIC_SWITCH_DEVICES_UTILS_SPEC)
     ngs_config = mock.MagicMock(
         spec_set=mock_specs.NETWORKING_GENERIC_SWITCH_CONFIG_SPEC)
+    ngs_exceptions = mock.Mock(spec_set=['GenericSwitchEntrypointLoadError'])
+    ngs_exceptions.GenericSwitchEntrypointLoadError = MockKwargsException
 
     # Set up the module structure
     ngs.devices = ngs_devices
     ngs.devices.utils = ngs_devices_utils
     ngs.config = ngs_config
+    ngs.exceptions = ngs_exceptions
 
     ngs.devices.DEVICES = {}
 
@@ -76,6 +85,7 @@ if not networking_generic_switch:
     sys.modules['networking_generic_switch.devices'] = ngs_devices
     sys.modules['networking_generic_switch.devices.utils'] = ngs_devices_utils
     sys.modules['networking_generic_switch.config'] = ngs_config
+    sys.modules['networking_generic_switch.exceptions'] = ngs_exceptions
 
 
 # if anything has loaded the generic_switch driver yet, reload it now that the
@@ -83,9 +93,3 @@ if not networking_generic_switch:
 if 'ironic.drivers.modules.switch.generic_switch' in sys.modules:
     importlib.reload(
         sys.modules['ironic.drivers.modules.switch.generic_switch'])
-
-
-class MockKwargsException(Exception):
-    def __init__(self, *args, **kwargs):
-        super(MockKwargsException, self).__init__(*args)
-        self.kwargs = kwargs
