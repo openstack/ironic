@@ -222,38 +222,8 @@ def mask_secrets(payload):
             masked = strutils.mask_dict_password(getattr(payload, f), mask)
             setattr(payload, f, masked)
 
-    if hasattr(payload, 'driver_internal_info'):
-        mask_internal_info_steps(payload.driver_internal_info, mask)
-
     if hasattr(payload, 'instance_info'):
         if 'image_url' in payload.instance_info:
             payload.instance_info['image_url'] = mask
 
     payload.redact_sensitive_fields()
-
-
-def mask_internal_info_steps(internal_info, mask):
-    """Mask secret step arguments in the steps in driver_internal_info.
-
-    mask_dict_password() only looks inside lists from oslo.utils 10.1.0 on,
-    so the lists of pending steps and the steps cached from the agent are
-    masked here. The lists are shared with the node, so they are replaced
-    rather than changed in place.
-    """
-    def mask_steps(steps):
-        if not isinstance(steps, list):
-            return steps
-        return [strutils.mask_dict_password(step, mask)
-                if isinstance(step, dict) else step
-                for step in steps]
-
-    for step_type in ('clean', 'deploy', 'service'):
-        key = '%s_steps' % step_type
-        if key in internal_info:
-            internal_info[key] = mask_steps(internal_info[key])
-        # The agent's steps are cached as {interface: [step, ...]}.
-        key = 'agent_cached_%s_steps' % step_type
-        if isinstance(internal_info.get(key), dict):
-            internal_info[key] = {
-                interface: mask_steps(steps)
-                for interface, steps in internal_info[key].items()}
