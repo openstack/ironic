@@ -24,6 +24,7 @@ import httpx
 from oslo_log import log
 
 from ironic.common.redfish import exceptions
+from ironic.common import tls_utils
 from sushy import utils
 
 LOG = log.getLogger(__name__)
@@ -59,7 +60,8 @@ class AsyncConnector:
 
     def __init__(self, url, verify=True, default_request_timeout=60,
                  response_callback=None, server_side_retries=3,
-                 server_side_retries_delay=2, connect_timeout=None):
+                 server_side_retries_delay=2, connect_timeout=None,
+                 tls_min_version=None, tls_ciphers=None):
         """Initialize the async connector.
 
         :param url: Base URL for the Redfish service.
@@ -78,9 +80,24 @@ class AsyncConnector:
             drops packets rather than refusing the connection is failed
             fast, instead of holding every attempt open for the much
             longer read timeout. Defaults to the read timeout when unset.
+        :param tls_min_version: Minimum TLS version to negotiate, one of
+            '1.1', '1.2' or '1.3'. Mirrors sushy's ``tls_min_version``,
+            fed from ``driver_info/redfish_tls_minimum_version`` or
+            ``[redfish]tls_minimum_version``. None leaves the minimum to
+            the system crypto policy.
+        :param tls_ciphers: OpenSSL cipher list string restricting the
+            ciphers offered to the BMC. Mirrors sushy's ``tls_ciphers``,
+            fed from ``driver_info/redfish_tls_ciphers`` or
+            ``[redfish]tls_ciphers``. None uses the system defaults.
+        :raises: ValueError if tls_min_version or tls_ciphers is invalid.
         """
         self._url = url
-        self._verify = verify
+        # Resolved eagerly so that an invalid version or cipher list is
+        # rejected when the connector is built, rather than on the first
+        # request from inside the context manager.
+        self._verify = tls_utils.build_httpx_verify(
+            verify, tls_min_version=tls_min_version,
+            tls_ciphers=tls_ciphers)
         self._default_request_timeout = default_request_timeout
         self._connect_timeout = connect_timeout
         self._session = None

@@ -21,6 +21,7 @@ import time
 from unittest import mock
 
 from oslo_config import cfg
+from oslo_utils import uuidutils
 import requests
 import sushy
 
@@ -1334,3 +1335,70 @@ class AsyncSessionTestCase(base.TestCase):
         client = self._run_session()
 
         self.assertEqual(0, client.kwargs['server_side_retries'])
+
+    def test_session_passes_the_tls_parameters(self):
+        """A node's TLS settings reach the async client.
+
+        parse_driver_info puts these in driver_info from
+        redfish_tls_minimum_version / redfish_tls_ciphers, or the
+        [redfish] defaults. Left unpassed, a node pinning a minimum
+        version negotiated whatever the system policy allowed as soon
+        as the driver moved onto the async path.
+        """
+        client = self._run_session(
+            dict(self.driver_info, tls_min_version='1.3',
+                 tls_ciphers='ECDHE+AESGCM'))
+
+        self.assertEqual('1.3', client.kwargs['tls_min_version'])
+        self.assertEqual('ECDHE+AESGCM', client.kwargs['tls_ciphers'])
+
+    def test_session_tls_parameters_default_to_none(self):
+        """Unset, the system crypto policy keeps deciding."""
+        client = self._run_session()
+
+        self.assertIsNone(client.kwargs['tls_min_version'])
+        self.assertIsNone(client.kwargs['tls_ciphers'])
+
+    def test_session_tls_parameters_follow_the_config(self):
+        """The [redfish] defaults reach the async path via driver_info.
+
+        End to end through the real parse_driver_info rather than a
+        hand-built dict, since that is what wires the config defaults
+        and the per-node overrides together.
+        """
+        self.config(tls_minimum_version='1.2',
+                    tls_ciphers='ECDHE+AESGCM', group='redfish')
+        node = {
+            'uuid': uuidutils.generate_uuid(),
+            'driver': 'redfish',
+            'driver_info': {
+                'redfish_address': 'https://example.com',
+                'redfish_system_id': '/redfish/v1/Systems/1',
+                'redfish_username': 'admin',
+                'redfish_password': 'password',
+            },
+        }
+
+        client = self._run_session(redfish_utils.parse_driver_info(node))
+
+        self.assertEqual('1.2', client.kwargs['tls_min_version'])
+        self.assertEqual('ECDHE+AESGCM', client.kwargs['tls_ciphers'])
+
+    def test_session_node_tls_overrides_the_config(self):
+        """A per-node setting wins over the [redfish] default."""
+        self.config(tls_minimum_version='1.2', group='redfish')
+        node = {
+            'uuid': uuidutils.generate_uuid(),
+            'driver': 'redfish',
+            'driver_info': {
+                'redfish_address': 'https://example.com',
+                'redfish_system_id': '/redfish/v1/Systems/1',
+                'redfish_username': 'admin',
+                'redfish_password': 'password',
+                'redfish_tls_minimum_version': '1.3',
+            },
+        }
+
+        client = self._run_session(redfish_utils.parse_driver_info(node))
+
+        self.assertEqual('1.3', client.kwargs['tls_min_version'])

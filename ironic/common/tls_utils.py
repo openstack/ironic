@@ -17,6 +17,7 @@ that were previously duplicated across image_service, agent_client,
 and wsgi_service.
 """
 
+import os
 import ssl
 
 from requests import adapters as req_adapters
@@ -28,6 +29,14 @@ TLS_VERSION_MAP = {
     '1.2': ssl.TLSVersion.TLSv1_2,
     '1.3': ssl.TLSVersion.TLSv1_3,
 }
+
+# Redfish BMCs are allowed to negotiate TLS 1.1, which the map above
+# deliberately omits for Ironic's own services. sushy accepts '1.1',
+# '1.2' and '1.3' for ``tls_min_version``, and the async Redfish client
+# has to accept the same set so that a node configured for the
+# synchronous driver keeps working when it is handled asynchronously.
+REDFISH_TLS_VERSION_MAP = dict(TLS_VERSION_MAP,
+                               **{'1.1': ssl.TLSVersion.TLSv1_1})
 
 
 def check_tls_version_supported(version_str):
@@ -99,5 +108,72 @@ def build_ssl_context(tls_minimum_version=None, tls_ciphers=None):
 
     if tls_ciphers:
         ctx.set_ciphers(tls_ciphers)
+
+    return ctx
+
+
+def build_httpx_verify(verify=True, tls_min_version=None, tls_ciphers=None):
+    """Build the ``verify`` argument for an httpx client.
+
+    This is the httpx counterpart of :func:`build_ssl_context`, and it
+    deliberately does not reuse it. ``build_ssl_context`` is written for
+    requests, which keeps its own ``verify`` parameter as the source of
+    truth and layers certificate verification on top of the context it is
+    handed, so that context is built with verification switched off.
+
+    httpx has no such layering: when an :class:`ssl.SSLContext` is passed
+    as ``verify`` it *is* the whole verification configuration. Handing
+    httpx the context from ``build_ssl_context`` would therefore silently
+    disable certificate verification. So when a context is needed here,
+    the trust settings implied by ``verify`` are applied to it.
+
+    :param verify: ``True`` to verify against the system trust store,
+        ``False`` to disable verification, or a path to a CA certificate
+        file or directory.
+    :param tls_min_version: Minimum TLS version, one of '1.1', '1.2' or
+        '1.3', or None to leave it to the system crypto policy.
+    :param tls_ciphers: OpenSSL cipher list string, or None for the
+        system defaults.
+    :returns: ``verify`` unchanged when no TLS constraints were asked
+        for, otherwise an :class:`ssl.SSLContext` carrying both the
+        constraints and the trust settings.
+    :raises: ValueError if ``tls_min_version`` is not a recognised
+        version or ``tls_ciphers`` is not a valid cipher list.
+    """
+    if not tls_min_version and not tls_ciphers:
+        # Nothing to constrain, let httpx handle the simple cases so we
+        # do not take over trust store handling for no reason.
+        return verify
+
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
+    if tls_min_version:
+        try:
+            ctx.minimum_version = REDFISH_TLS_VERSION_MAP[tls_min_version]
+        except KeyError:
+            raise ValueError(
+                _("tls_min_version must be one of '1.1', '1.2' or '1.3', "
+                  "got: %s") % tls_min_version)
+
+    if tls_ciphers:
+        try:
+            ctx.set_ciphers(tls_ciphers)
+        except ssl.SSLError as e:
+            raise ValueError(
+                _("Invalid cipher specification %(ciphers)s: %(error)s")
+                % {'ciphers': tls_ciphers, 'error': e})
+
+    if verify is False:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    elif isinstance(verify, str):
+        # PROTOCOL_TLS_CLIENT already requires a verified certificate and
+        # a matching hostname; only the trust anchors have to be added.
+        if os.path.isdir(verify):
+            ctx.load_verify_locations(capath=verify)
+        else:
+            ctx.load_verify_locations(cafile=verify)
+    else:
+        ctx.load_default_certs(ssl.Purpose.SERVER_AUTH)
 
     return ctx

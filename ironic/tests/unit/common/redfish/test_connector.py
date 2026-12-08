@@ -17,6 +17,7 @@
 
 import asyncio
 from http import client as http_client
+import ssl
 from unittest import mock
 
 import httpx
@@ -888,3 +889,91 @@ class TestCheckRetryOnException(base.TestCase):
 
     def test_non_dict_body(self):
         self.assertFalse(self._check(['not', 'a', 'dict']))
+
+
+class TestTLSParameters(base.TestCase):
+    """TLS settings must reach httpx, as they reach sushy in the sync path.
+
+    A node carrying driver_info/redfish_tls_minimum_version or
+    redfish_tls_ciphers is handed those values by
+    redfish/utils.py:parse_tls_params. The synchronous driver forwards
+    them to sushy; without this the async client would quietly ignore
+    them and negotiate whatever the system policy allows.
+    """
+
+    def _captured_verify(self, **kwargs):
+        """Build a connector and return the verify httpx was given."""
+        captured = {}
+
+        class MockAsyncClient:
+            def __init__(self, *args, **kwargs):
+                captured.update(kwargs)
+                self.auth = None
+                self.headers = {}
+
+            async def aclose(self):
+                pass
+
+        async def run_test():
+            with mock.patch('httpx.AsyncClient', MockAsyncClient):
+                async with connector.AsyncConnector(
+                        'https://bmc.example.com', **kwargs):
+                    pass
+
+        asyncio.run(run_test())
+        return captured['verify']
+
+    def test_no_tls_parameters_passes_verify_through(self):
+        """Unset, nothing changes: httpx keeps handling verify itself."""
+        self.assertIs(True, self._captured_verify())
+        self.assertIs(False, self._captured_verify(verify=False))
+        self.assertEqual('/path/to/ca.pem',
+                         self._captured_verify(verify='/path/to/ca.pem'))
+
+    def test_minimum_version_reaches_httpx(self):
+        verify = self._captured_verify(tls_min_version='1.3')
+
+        self.assertIsInstance(verify, ssl.SSLContext)
+        self.assertEqual(ssl.TLSVersion.TLSv1_3, verify.minimum_version)
+
+    def test_tls_1_1_is_accepted_as_sushy_does(self):
+        verify = self._captured_verify(tls_min_version='1.1')
+
+        self.assertEqual(ssl.TLSVersion.TLSv1_1, verify.minimum_version)
+
+    @mock.patch.object(ssl.SSLContext, 'set_ciphers', autospec=True)
+    def test_ciphers_reach_httpx(self, mock_set):
+        verify = self._captured_verify(tls_ciphers='ECDHE+AESGCM')
+
+        self.assertIsInstance(verify, ssl.SSLContext)
+        mock_set.assert_called_once_with('ECDHE+AESGCM')
+
+    def test_tls_parameters_do_not_disable_verification(self):
+        """The regression this guards against.
+
+        httpx takes the SSLContext as the complete verification
+        configuration, with no separate verify flag layered on top the
+        way requests has. A context built without the trust settings
+        would turn certificate verification off as a side effect of
+        asking for a minimum TLS version.
+        """
+        verify = self._captured_verify(verify=True, tls_min_version='1.2')
+
+        self.assertTrue(verify.check_hostname)
+        self.assertEqual(ssl.CERT_REQUIRED, verify.verify_mode)
+
+    def test_verify_false_is_still_honoured(self):
+        verify = self._captured_verify(verify=False, tls_min_version='1.2')
+
+        self.assertFalse(verify.check_hostname)
+        self.assertEqual(ssl.CERT_NONE, verify.verify_mode)
+
+    def test_invalid_version_is_rejected_at_construction(self):
+        """Fail when the connector is built, not on the first request."""
+        self.assertRaises(ValueError, connector.AsyncConnector,
+                          'https://bmc.example.com', tls_min_version='1.4')
+
+    def test_invalid_ciphers_are_rejected_at_construction(self):
+        self.assertRaises(ValueError, connector.AsyncConnector,
+                          'https://bmc.example.com',
+                          tls_ciphers='NOT-A-REAL-CIPHER')
