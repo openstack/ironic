@@ -880,7 +880,7 @@ class NeutronVIFPortIDMixin(VIFPortIDMixin):
         # NOTE(TheJulia): Also ensure that we delete the vif when in
         # DELETING state.
         if task.node.provision_state in [states.ACTIVE, states.DELETING,
-                                         states.AVAILABLE]:
+                                         states.AVAILABLE, states.ERROR]:
             neutron.unbind_neutron_port(vif_id, context=task.context)
 
     def get_node_network_data(self, task):
