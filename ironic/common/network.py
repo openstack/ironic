@@ -61,7 +61,10 @@ def record_vif(
     :param vif_id: ID of the VIF.
     """
     internal_info = ironic_port.internal_info
-    assert internal_info is not None, 'programmer error'
+    if internal_info is None:
+        raise RuntimeError(
+            'ironic_port.internal_info is None; this should not occur'
+        )
     internal_info[net_type.vif_key] = vif_id
     ironic_port.internal_info = internal_info
     ironic_port.save()

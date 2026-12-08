@@ -1882,7 +1882,10 @@ def prepare_agent_boot(task):
 def is_ramdisk_disabled(node: objects.Node) -> bool:
     """Check if the ramdisk (IPA) is disabled for the node."""
     internal_info = node.driver_internal_info
-    assert internal_info is not None, 'programmer error'
+    if internal_info is None:
+        raise RuntimeError(
+            'node.driver_internal_info is None, should not occur'
+        )
 
     if node.provision_state in [states.CLEANING, states.CLEANWAIT]:
         return bool(internal_info.get('cleaning_disable_ramdisk'))
