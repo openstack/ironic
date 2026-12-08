@@ -1022,7 +1022,7 @@ class BootcAgentDeploy(CustomAgentDeploy):
         """
         node = task.node
         image_source = node.instance_info.get('image_source')
-        if image_source and not image_source.startswith('oci://'):
+        if not image_source or not image_source.startswith('oci://'):
             return False
 
         # Detect if the container image is actually a bootc image, which
