@@ -552,6 +552,19 @@ class TestNeutronNetworkActions(db_base.DbTestCase):
 
         self.client_mock.close.assert_called_once()
 
+    @mock.patch.object(neutron, 'get_node_portmap', autospec=True)
+    def test_add_ports_to_network_closes_client_on_unexpected_error(
+            self, portmap_mock):
+        # An unexpected error (not an OpenStackCloudException) must still
+        # close the client instead of leaking the connection.
+        portmap_mock.side_effect = RuntimeError('boom')
+
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            self.assertRaises(RuntimeError, neutron.add_ports_to_network,
+                              task, self.network_uuid, NetType.PROVISIONING)
+
+        self.client_mock.close.assert_called_once()
+
     @mock.patch.object(neutron, 'rollback_ports', autospec=True)
     def test_add_network_all_ports_fail(self, rollback_mock):
         # Cleanup is the caller's responsibility, so that ports recorded
@@ -825,6 +838,16 @@ class TestNeutronNetworkActions(db_base.DbTestCase):
         self.ports[0].refresh()
         self.assertEqual(self.neutron_port.id,
                          self.ports[0].internal_info[vif_key])
+
+    def test_remove_neutron_ports_closes_client_on_unexpected_error(self):
+        # An unexpected error (not an OpenStackCloudException) must still
+        # close the client instead of leaking the connection.
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            self.client_mock.ports.side_effect = RuntimeError('boom')
+            self.assertRaises(RuntimeError, neutron.remove_neutron_ports,
+                              task, {'param': 'value'}, NetType.CLEANING)
+        self.client_mock.ports.assert_called_once_with(**{'param': 'value'})
+        self.client_mock.close.assert_called_once()
 
     def test__uncidr_ipv4(self):
         network, netmask = neutron._uncidr('10.0.0.0/24')

@@ -376,6 +376,37 @@ def add_ports_to_network(
     :returns: a dictionary in the form {port.uuid: neutron_port['id']}
     """
     client = get_client(context=task.context, auth_from_config=True)
+    try:
+        return _add_ports_to_network(task, network_uuid, client, net_type,
+                                     security_groups=security_groups)
+    finally:
+        client.close()
+
+
+def _add_ports_to_network(
+    task: TaskManager,
+    network_uuid: str,
+    client: openstack.connection.Connection,
+    net_type: NetType,
+    security_groups: Sequence[str] | None = None,
+) -> dict[str, str]:
+    """Create neutron ports to boot the ramdisk.
+
+    See :func:`add_ports_to_network`. The caller is responsible for closing
+    the supplied neutron ``client``.
+
+    :param task: a TaskManager instance.
+    :param network_uuid: UUID of a neutron network where ports will be
+        created.
+    :param client: a neutron client.
+    :param net_type: the NetType being created; its ``vif_key`` is the
+        ``internal_info`` key on the baremetal port under which each
+        created neutron port's ID is recorded.
+    :param security_groups: List of Security Groups UUIDs to be used for
+        network.
+    :raises: NetworkError
+    :returns: a dictionary in the form {port.uuid: neutron_port['id']}
+    """
     node = task.node
     pxe_capability = 'pxe_boot' in task.driver.boot.capabilities
     add_all_ports = CONF.neutron.add_all_ports or not pxe_capability
@@ -415,7 +446,6 @@ def add_ports_to_network(
         ports_to_create = task.ports
     if not ports_to_create:
         pxe_enabled = 'PXE-enabled ' if not add_all_ports else ''
-        client.close()
         raise exception.NetworkError(_(
             "No available %(enabled)s ports on node %(node)s.") %
             {'enabled': pxe_enabled, 'node': node.uuid})
@@ -509,7 +539,6 @@ def add_ports_to_network(
 
     if failures:
         if len(failures) == len(ports_to_create):
-            client.close()
             raise exception.NetworkError(_(
                 "Failed to create neutron ports for node's %(node)s ports "
                 "%(ports)s.") % {'node': node.uuid, 'ports': ports_to_create})
@@ -523,7 +552,6 @@ def add_ports_to_network(
                  'created ports (ironic ID: neutron ID): %(ports)s.',
                  {'node_uuid': node.uuid, 'net': network_uuid, 'ports': ports})
 
-    client.close()
     return ports
 
 
@@ -575,73 +603,74 @@ def remove_neutron_ports(
     node_uuid = task.node.uuid
 
     try:
-        ports = client.ports(**params)
-    except openstack_exc.OpenStackCloudException as e:
-        msg = (_('Could not get given network VIF for %(node)s '
-                 'from neutron, possible network issue. %(exc)s') %
-               {'node': node_uuid, 'exc': e})
-        LOG.exception(msg)
-        client.close()
-        raise exception.NetworkError(msg)
-
-    for port in ports:
-        LOG.debug('Deleting neutron port %(vif_port_id)s of node '
-                  '%(node_id)s.',
-                  {'vif_port_id': port['id'], 'node_id': node_uuid})
-
-        if is_smartnic_port(port):
-            wait_for_host_agent(client, port['binding:host_id'])
         try:
-            client.delete_port(port)
-        # NOTE(mgoddard): Ignore if the port was deleted by nova.
-        except openstack_exc.ResourceNotFound:
-            LOG.info('Port %s was not found while deleting.', port.id)
-            for ironic_port in task.ports:
-                forget_vif(ironic_port, net_type, port.id)
+            ports = client.ports(**params)
         except openstack_exc.OpenStackCloudException as e:
-            msg = (_('Could not remove VIF %(vif)s of node %(node)s, possibly '
-                     'a network issue: %(exc)s') %
-                   {'vif': port.id, 'node': node_uuid, 'exc': e})
+            msg = (_('Could not get given network VIF for %(node)s '
+                     'from neutron, possible network issue. %(exc)s') %
+                   {'node': node_uuid, 'exc': e})
             LOG.exception(msg)
-            client.close()
             raise exception.NetworkError(msg)
-        else:
-            for ironic_port in task.ports:
-                forget_vif(ironic_port, net_type, port.id)
 
-    # Tenant VIFs are attached by the user, not created by Ironic, so they
-    # are never ours to delete.
-    if net_type != NetType.TENANT:
-        for ironic_port in task.ports:
-            vif_id = ironic_port.internal_info.get(net_type.vif_key)
-            if not vif_id:
-                continue
-            LOG.debug('Deleting recorded neutron port %(vif_port_id)s of '
-                      'baremetal port %(port)s of node %(node_id)s.',
-                      {'vif_port_id': vif_id, 'port': ironic_port.uuid,
-                       'node_id': node_uuid})
+        for port in ports:
+            LOG.debug('Deleting neutron port %(vif_port_id)s of node '
+                      '%(node_id)s.',
+                      {'vif_port_id': port['id'], 'node_id': node_uuid})
+
+            if is_smartnic_port(port):
+                wait_for_host_agent(client, port['binding:host_id'])
             try:
-                client.delete_port(vif_id, ignore_missing=False)
+                client.delete_port(port)
+            # NOTE(mgoddard): Ignore if the port was deleted by nova.
             except openstack_exc.ResourceNotFound:
-                LOG.info('Neutron port %(vif_port_id)s recorded for '
-                         'baremetal port %(port)s of node %(node_id)s '
-                         'was not found while deleting, it is already gone.',
-                         {'vif_port_id': vif_id, 'port': ironic_port.uuid,
-                          'node_id': node_uuid})
+                LOG.info('Port %s was not found while deleting.', port.id)
+                for ironic_port in task.ports:
+                    forget_vif(ironic_port, net_type, port.id)
             except openstack_exc.OpenStackCloudException as e:
-                msg = (_('Could not remove VIF %(vif)s of baremetal port '
-                         '%(port)s of node %(node)s, possibly a network '
-                         'issue: %(exc)s') %
-                       {'vif': vif_id, 'port': ironic_port.uuid,
-                        'node': node_uuid, 'exc': e})
+                msg = (_('Could not remove VIF %(vif)s of node %(node)s, '
+                         'possibly a network issue: %(exc)s') %
+                       {'vif': port.id, 'node': node_uuid, 'exc': e})
                 LOG.exception(msg)
-                client.close()
                 raise exception.NetworkError(msg)
-            forget_vif(ironic_port, net_type, vif_id)
+            else:
+                for ironic_port in task.ports:
+                    forget_vif(ironic_port, net_type, port.id)
 
-    LOG.info('Successfully removed node %(node_uuid)s neutron ports.',
-             {'node_uuid': node_uuid})
-    client.close()
+        # Tenant VIFs are attached by the user, not created by Ironic, so
+        # they are never ours to delete.
+        if net_type != NetType.TENANT:
+            for ironic_port in task.ports:
+                vif_id = ironic_port.internal_info.get(net_type.vif_key)
+                if not vif_id:
+                    continue
+                LOG.debug('Deleting recorded neutron port %(vif_port_id)s '
+                          'of baremetal port %(port)s of node %(node_id)s.',
+                          {'vif_port_id': vif_id, 'port': ironic_port.uuid,
+                           'node_id': node_uuid})
+                try:
+                    client.delete_port(vif_id, ignore_missing=False)
+                except openstack_exc.ResourceNotFound:
+                    LOG.info('Neutron port %(vif_port_id)s recorded for '
+                             'baremetal port %(port)s of node %(node_id)s '
+                             'was not found while deleting, it is already '
+                             'gone.',
+                             {'vif_port_id': vif_id,
+                              'port': ironic_port.uuid,
+                              'node_id': node_uuid})
+                except openstack_exc.OpenStackCloudException as e:
+                    msg = (_('Could not remove VIF %(vif)s of baremetal '
+                             'port %(port)s of node %(node)s, possibly a '
+                             'network issue: %(exc)s') %
+                           {'vif': vif_id, 'port': ironic_port.uuid,
+                            'node': node_uuid, 'exc': e})
+                    LOG.exception(msg)
+                    raise exception.NetworkError(msg)
+                forget_vif(ironic_port, net_type, vif_id)
+
+        LOG.info('Successfully removed node %(node_uuid)s neutron ports.',
+                 {'node_uuid': node_uuid})
+    finally:
+        client.close()
 
 
 def _uncidr(cidr):

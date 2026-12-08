@@ -209,6 +209,23 @@ class TestNeutron(db_base.DbTestCase):
                 exception.FailedToUpdateDHCPOptOnPort,
                 api.provider.update_port_dhcp_opts,
                 port_id, opts, context=task.context)
+        # The client must be closed even when the update fails.
+        client_mock.return_value.close.assert_called_once()
+
+    @mock.patch('ironic.common.neutron.get_client', autospec=True)
+    def test_update_port_dhcp_opts_get_client_fails(self, client_mock):
+        # If get_client() itself fails the original error must propagate
+        # rather than an UnboundLocalError from the cleanup path.
+        opts = [{}]
+        port_id = 'fake-port-id'
+        client_mock.side_effect = exception.NetworkError('no client')
+
+        api = dhcp_factory.DHCPFactory()
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            self.assertRaises(
+                exception.NetworkError,
+                api.provider.update_port_dhcp_opts,
+                port_id, opts, context=task.context)
 
     @mock.patch('ironic.dhcp.neutron.NeutronDHCPApi.update_port_dhcp_opts',
                 autospec=True)

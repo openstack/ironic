@@ -59,9 +59,8 @@ class NeutronDHCPApi(base.BaseDHCP):
         """
         super(NeutronDHCPApi, self).update_port_dhcp_opts(
             port_id, dhcp_options, context=context)
+        neutron_client = neutron.get_client(context=context)
         try:
-            neutron_client = neutron.get_client(context=context)
-
             fips = []
             port = neutron_client.get_port(port_id)
             if port:
@@ -89,11 +88,11 @@ class NeutronDHCPApi(base.BaseDHCP):
                           'however port lacks an IP address.', port_id)
             port_attrs = {'extra_dhcp_opts': update_opts}
             neutron.update_neutron_port(context, port_id, port_attrs)
-            neutron_client.close()
         except openstack_exc.OpenStackCloudException:
-            neutron_client.close()
             LOG.exception("Failed to update Neutron port %s.", port_id)
             raise exception.FailedToUpdateDHCPOptOnPort(port_id=port_id)
+        finally:
+            neutron_client.close()
 
     def update_dhcp_opts(self, task, options, vifs=None):
         """Send or update the DHCP BOOT options for this node.
