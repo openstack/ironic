@@ -1,0 +1,13 @@
+---
+security:
+  - |
+    Fixes an issue where the ``/v1/lookup`` endpoint returned the node's
+    agent token in the ``config`` section of the response when requested
+    with an API version older than 1.62, which is the version that
+    introduced agent token support. In that case the stored token, e.g.
+    one pre-generated for virtual media, was disclosed unmasked, while
+    requests with newer API versions receive an unusable masked value.
+    Since agents using API versions without agent token support cannot
+    use the token anyway, it is no longer returned to them. See
+    `bug 2172389 <https://bugs.launchpad.net/ironic/+bug/2172389>`_ for
+    details.
