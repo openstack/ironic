@@ -1331,6 +1331,13 @@ class TestInterpolation(TestInspectionRules):
                 value, task.node, self.inventory, self.plugin_data, op='eq')
             self.assertEqual(value, result)
 
+            value = "{inventory._data[bmc_password]}"
+            result = base.Base.interpolate_variables(
+                value, task.node,
+                utils.ShallowMaskDict(self.inventory, self.sensitive_fields),
+                self.plugin_data)
+            self.assertEqual(value, result)
+
 
 class TestValidation(TestInspectionRules):
     def test_unsupported_operator_rejected(self):
