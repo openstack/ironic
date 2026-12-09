@@ -120,6 +120,19 @@ class NetworkingManager(object):
 
     target = messaging.Target(version=RPC_API_VERSION)
 
+    # Internal methods that are a part of the service lifecycle and
+    # must never be invoked over any RPC transport, see
+    # BaseConductorManager.RPC_DENY_LIST and bug #2173793 for
+    # background.
+    RPC_DENY_LIST = frozenset({
+        # The oslo.messaging target, a reserved endpoint attribute.
+        'target',
+        # Lifecycle methods called by the RPC service itself.
+        'init_host',
+        'prepare_host',
+        'cleanup',
+    })
+
     def __init__(self, host, topic=None):
         if not host:
             host = CONF.host

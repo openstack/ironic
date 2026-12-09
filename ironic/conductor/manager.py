@@ -105,6 +105,16 @@ class ConductorManager(base_manager.BaseConductorManager):
 
     target = messaging.Target(version=RPC_API_VERSION)
 
+    # Internal methods of this manager that are not a part of the
+    # RPC API, see BaseConductorManager.RPC_DENY_LIST for background.
+    RPC_DENY_LIST = (base_manager.BaseConductorManager.RPC_DENY_LIST | {
+        # Periodic tasks that are not a part of the RPC API.
+        'cleanup_stale_conductors',
+        'manage_node_history',
+        # Internal helpers that are not a part of the RPC API.
+        'get_runbook',
+    })
+
     def __init__(self, host, topic=rpc.MANAGER_TOPIC):
         super(ConductorManager, self).__init__(host, topic)
         # NOTE(TheJulia): This is less a metric-able count, but a means to

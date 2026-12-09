@@ -15,9 +15,11 @@ from unittest import mock
 import fixtures
 from oslo_config import cfg
 import oslo_messaging as messaging
+from oslo_messaging.rpc import dispatcher
 
 from ironic.common import context as ironic_context
 from ironic.common import rpc
+from ironic.conductor import manager as conductor_manager
 from ironic.tests import base
 
 CONF = cfg.CONF
@@ -147,6 +149,58 @@ class TestUtils(base.TestCase):
         self.assertRaises(
             AssertionError,
             rpc.get_versioned_notifier, publisher_id='a_great_publisher')
+
+
+class TestRPCDenyListAccessPolicy(base.TestCase):
+
+    def setUp(self):
+        super(TestRPCDenyListAccessPolicy, self).setUp()
+        self.policy = rpc.RPCDenyListAccessPolicy()
+        self.manager = conductor_manager.ConductorManager('fake-host')
+
+    def test_internal_methods_not_dispatched(self):
+        for name in ('init_host', 'del_host', 'target', 'iter_nodes',
+                     'prepare_host', 'keepalive_halt', 'has_reserved',
+                     'get_online_conductor_count', 'cleanup_stale_conductors',
+                     'manage_node_history', 'get_runbook'):
+            self.assertFalse(self.policy.is_allowed(self.manager, name))
+
+    def test_every_deny_list_entry_rejected(self):
+        for name in self.manager.RPC_DENY_LIST:
+            self.assertFalse(self.policy.is_allowed(self.manager, name))
+
+    def test_private_methods_not_dispatched(self):
+        self.assertFalse(self.policy.is_allowed(self.manager, '_private'))
+
+    def test_rpc_api_methods_dispatched(self):
+        for name in ('create_node', 'do_node_deploy', 'heartbeat',
+                     'object_action', 'vendor_passthru'):
+            self.assertTrue(self.policy.is_allowed(self.manager, name))
+
+    def test_endpoint_without_deny_list(self):
+        # Endpoints not owned by ironic, such as the oslo.messaging
+        # ping endpoint, have no RPC_DENY_LIST and must keep working.
+        endpoint = mock.Mock(spec=object())
+        self.assertTrue(self.policy.is_allowed(endpoint, 'ping'))
+        self.assertFalse(self.policy.is_allowed(endpoint, '_ping'))
+
+    def test_dispatcher_rejects_internal_methods(self):
+        disp = dispatcher.RPCDispatcher(
+            [self.manager], serializer=None,
+            access_policy=rpc.RPCDenyListAccessPolicy)
+        incoming = mock.Mock(
+            message={'method': 'prepare_host', 'args': {},
+                     'version': self.manager.RPC_API_VERSION},
+            ctxt={}, client_timeout=0)
+        self.assertRaises(dispatcher.NoSuchMethod, disp.dispatch, incoming)
+
+    @mock.patch.object(messaging, 'get_rpc_server', autospec=True)
+    def test_get_server_applies_policy(self, mock_get_server):
+        rpc.TRANSPORT = mock.Mock()
+        self.addCleanup(setattr, rpc, 'TRANSPORT', None)
+        rpc.get_server(mock.Mock(), [mock.Mock()])
+        self.assertIs(rpc.RPCDenyListAccessPolicy,
+                      mock_get_server.call_args[1]['access_policy'])
 
 
 class TestRequestContextSerializer(base.TestCase):

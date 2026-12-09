@@ -127,10 +127,38 @@ def get_client(target, version_cap=None, serializer=None):
         serializer=serializer)
 
 
+class RPCDenyListAccessPolicy(dispatcher.DefaultRPCAccessPolicy):
+    """An access policy honoring the endpoint's RPC_DENY_LIST.
+
+    Extends the rules of the default policy (currently: no methods
+    with a leading underscore, but whatever the default policy gains
+    in the future is picked up automatically) by refusing to dispatch
+    manager methods named in the endpoint's ``RPC_DENY_LIST``
+    attribute: they are internal to the manager lifecycle and must
+    never be invoked remotely, see ``BaseConductorManager`` and bug
+    #2173793.
+
+    This is defense in depth: reaching the dispatcher requires
+    transport credentials, but holding them must not unlock the
+    manager's internal methods.
+    """
+
+    def is_allowed(self, endpoint, method):
+        if not super().is_allowed(endpoint, method):
+            return False
+        try:
+            deny_list = endpoint.RPC_DENY_LIST
+        except AttributeError:
+            # Endpoints not owned by ironic, such as the oslo.messaging
+            # ping endpoint, have no manager lifecycle and no deny list.
+            return True
+        return method not in deny_list
+
+
 def get_server(target, endpoints, serializer=None):
     assert TRANSPORT is not None
     serializer = RequestContextSerializer(serializer)
-    access_policy = dispatcher.DefaultRPCAccessPolicy
+    access_policy = RPCDenyListAccessPolicy
     return messaging.get_rpc_server(TRANSPORT,
                                     target,
                                     endpoints,
