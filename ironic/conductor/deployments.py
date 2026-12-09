@@ -440,7 +440,7 @@ def do_next_deploy_step(task, step_index):
                 utils.deploying_error_handler(
                     task, log_msg,
                     _("Deploy step %(step)s failed: %(err)s.")
-                    % {'step': conductor_steps.step_id(step), 'err': e})
+                    % {'step': utils.step_id(step), 'err': e})
             return
         except Exception as e:
             utils.log_step_flow_history(
@@ -457,7 +457,7 @@ def do_next_deploy_step(task, step_index):
             utils.deploying_error_handler(
                 task, log_msg,
                 _("Deploy step %(step)s failed with %(exc)s: %(err)s.")
-                % {'step': conductor_steps.step_id(step), 'err': e,
+                % {'step': utils.step_id(step), 'err': e,
                    'exc': e.__class__.__name__},
                 traceback=True)
             return
@@ -601,7 +601,7 @@ def do_node_deploy_abort(task):
     last_error = _('By request, the deploy operation was aborted')
     if node.deploy_step:
         step_msg = (_(' during or after the completion of step "%s"')
-                    % conductor_steps.step_id(node.deploy_step))
+                    % utils.step_id(node.deploy_step))
         info_message += step_msg
         last_error += step_msg
 

@@ -1325,6 +1325,23 @@ class TestAgentDeploy(CommonTestsMixin, db_base.DbTestCase):
     def test_write_image(self):
         self._test_write_image()
 
+    def test_execute_deploy_step_not_found_agent_not_running(self):
+        step = {'interface': 'deploy', 'step': 'missing', 'priority': 10,
+                'args': {'password': 'secret'}}
+        with task_manager.acquire(self.context, self.node.uuid,
+                                  shared=False) as task:
+            task.node.del_driver_internal_info('agent_cached_deploy_steps')
+            oob_ids = [manager_utils.step_id(s)
+                       for s in task.driver.deploy.deploy_steps]
+            exc = self.assertRaises(exception.InstanceDeployFailure,
+                                    task.driver.deploy.execute_deploy_step,
+                                    task, step)
+        self.assertIn('Deploy step deploy.missing has not been found',
+                      str(exc))
+        self.assertIn('out-of-band steps: %s.' % ', '.join(oob_ids),
+                      str(exc))
+        self.assertNotIn('secret', str(exc))
+
     def test_write_image_with_proxies(self):
         self._test_write_image(
             additional_driver_info={'image_https_proxy': 'https://spam.ni',

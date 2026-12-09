@@ -2604,6 +2604,11 @@ class MiscTestCase(db_base.DbTestCase):
         self.assertIn('bar', result)
         self.assertNotIn('foo', result)
 
+    def test_step_id(self):
+        step = {'interface': 'deploy', 'step': 'write_image',
+                'priority': 80, 'args': {'password': 'secret'}}
+        self.assertEqual('deploy.write_image', conductor_utils.step_id(step))
+
 
 class ValidateInstanceInfoTraitsTestCase(tests_base.TestCase):
 

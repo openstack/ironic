@@ -238,7 +238,7 @@ def all_steps_disable_ramdisk(task, user_steps):
         at least 'interface' and 'step' keys.
     :returns: True if all steps declare requires_ramdisk=False, else False.
     """
-    driver_steps = {step_id(s): s for s in
+    driver_steps = {utils.step_id(s): s for s in
                     _get_cleaning_steps(task, enabled=False, sort=False)}
     for user_step in user_steps:
         if user_step.get('execute_on_child_nodes'):
@@ -246,7 +246,7 @@ def all_steps_disable_ramdisk(task, user_steps):
         if user_step.get('step') in ['power_on', 'power_off', 'reboot',
                                      'hold', 'wait']:
             continue
-        sid = step_id(user_step)
+        sid = utils.step_id(user_step)
         driver_step = driver_steps.get(sid)
         if driver_step is None:
             return False
@@ -362,7 +362,7 @@ def set_node_cleaning_steps(task, disable_ramdisk=False,
     disallowed = CONF.api.disallow_clean_steps
     if disallowed:
         steps = [s for s in steps
-                 if step_id(s) not in disallowed]
+                 if utils.step_id(s) not in disallowed]
 
     # For manual cleaning, the target provision state is MANAGEABLE, whereas
     # for automated cleaning, it is AVAILABLE.
@@ -514,7 +514,7 @@ def set_node_deployment_steps(task, reset_current=True, skip_missing=False):
     disallowed = CONF.api.disallow_deploy_steps
     if disallowed:
         steps = [s for s in steps
-                 if step_id(s) not in disallowed]
+                 if utils.step_id(s) not in disallowed]
 
     node.set_driver_internal_info('deploy_steps', steps)
 
@@ -555,7 +555,7 @@ def set_node_service_steps(task, disable_ramdisk=False):
     disallowed = CONF.api.disallow_service_steps
     if disallowed:
         steps = [s for s in steps
-                 if step_id(s) not in disallowed]
+                 if utils.step_id(s) not in disallowed]
 
     if not CONF.conductor.log_step_flows_to_syslog:
         LOG.debug('List of the steps for service of node %(node)s: '
@@ -566,17 +566,6 @@ def set_node_service_steps(task, disable_ramdisk=False):
     node.set_driver_internal_info('service_steps', steps)
     node.set_driver_internal_info('service_step_index', None)
     node.save()
-
-
-def step_id(step):
-    """Return the 'ID' of a deploy step.
-
-    The ID is a string, <interface>.<step>.
-
-    :param step: the step dictionary.
-    :return: the step's ID string.
-    """
-    return '.'.join([step['interface'], step['step']])
 
 
 def check_disallowed_steps(steps, step_type, raise_on_disallowed=True):
@@ -605,12 +594,12 @@ def check_disallowed_steps(steps, step_type, raise_on_disallowed=True):
         return steps
     if raise_on_disallowed:
         for step in steps:
-            sid = step_id(step)
+            sid = utils.step_id(step)
             if sid in disallowed:
                 raise exception.StepNotAllowed(step=sid, step_type=step_type)
         return steps
     else:
-        return [s for s in steps if step_id(s) not in disallowed]
+        return [s for s in steps if utils.step_id(s) not in disallowed]
 
 
 def _validate_deploy_steps_unique(user_steps):
@@ -636,7 +625,7 @@ def _validate_deploy_steps_unique(user_steps):
     # Check for duplicate steps. Each interface/step combination can be
     # specified at most once.
     errors = []
-    counter = collections.Counter(step_id(step) for step in user_steps)
+    counter = collections.Counter(utils.step_id(step) for step in user_steps)
     duplicates = {step_id for step_id, count in counter.items() if count > 1}
     if duplicates:
         err = (_('deploy steps from all deploy templates matching this '
@@ -702,7 +691,7 @@ def _validate_user_step(task, user_step, driver_step, step_type,
     if unexpected:
         error = (_('%(type)s step %(step)s has these unexpected arguments: '
                    '%(unexpected)s') %
-                 {'type': step_type, 'step': step_id(user_step),
+                 {'type': step_type, 'step': utils.step_id(user_step),
                   'unexpected': ', '.join(unexpected)})
         errors.append(error)
 
@@ -718,13 +707,13 @@ def _validate_user_step(task, user_step, driver_step, step_type,
         if missing:
             error = (_('%(type)s step %(step)s is missing these required '
                        'arguments: %(miss)s') %
-                     {'type': step_type, 'step': step_id(user_step),
+                     {'type': step_type, 'step': utils.step_id(user_step),
                       'miss': ', '.join(missing)})
             errors.append(error)
         if disable_ramdisk and driver_step.get('requires_ramdisk', True):
             error = _('%(type)s step %(step)s requires booting a ramdisk') % {
                 'type': step_type,
-                'step': step_id(user_step)
+                'step': utils.step_id(user_step)
             }
             errors.append(error)
 
@@ -870,7 +859,7 @@ def _validate_user_steps(task, user_steps, driver_steps, step_type,
     errors = []
 
     # Convert driver steps to a dict.
-    driver_steps = {step_id(s): s for s in driver_steps}
+    driver_steps = {utils.step_id(s): s for s in driver_steps}
 
     result = []
 
@@ -887,7 +876,7 @@ def _validate_user_steps(task, user_steps, driver_steps, step_type,
             continue
         # Check if this user-specified step isn't supported by the driver
         try:
-            driver_step = driver_steps[step_id(user_step)]
+            driver_step = driver_steps[utils.step_id(user_step)]
         except KeyError:
             if skip_missing:
                 LOG.debug('%(type)s step %(step)s is not currently known for '

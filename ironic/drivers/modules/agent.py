@@ -338,8 +338,9 @@ class CustomAgentDeploy(agent_base.AgentBaseMixin,
             raise exception.InstanceDeployFailure(
                 _('Deploy step %(step)s has not been found. Available '
                   'out-of-band steps: %(oob)s. Agent is not running.') %
-                {'step': conductor_steps.step_id(step),
-                 'oob': [conductor_steps.step_id(s) for s in oob_steps]})
+                {'step': manager_utils.step_id(step),
+                 'oob': ', '.join(manager_utils.step_id(s)
+                                  for s in oob_steps)})
         else:
             return agent_base.execute_step(task, step, 'deploy')
 

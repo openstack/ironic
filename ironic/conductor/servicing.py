@@ -231,7 +231,7 @@ def do_next_service_step(task, step_index, disable_ramdisk=None):
             msg = (_('Node %(node)s failed step %(step)s: '
                      '%(exc)s') %
                    {'node': node.uuid, 'exc': e,
-                    'step': conductor_steps.step_id(step)})
+                    'step': utils.step_id(step)})
             if not disable_ramdisk:
                 driver_utils.collect_ramdisk_logs(task.node, label='service')
             utils.servicing_error_handler(task, msg, traceback=True)
@@ -361,7 +361,7 @@ def get_last_error(node):
     if node.service_step:
         last_error += (
             _(' during or after the completion of step "%s"')
-            % conductor_steps.step_id(node.service_step)
+            % utils.step_id(node.service_step)
         )
     return last_error
 
