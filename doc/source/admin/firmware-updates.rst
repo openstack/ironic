@@ -118,6 +118,43 @@ Each firmware image dictionary is of the form::
 The ``component`` and ``url`` arguments in the firmware image dictionary are
 mandatory, while the ``wait`` argument is optional.
 
+The ``component`` value is validated against the list above, and any other
+value is rejected. Only the ``nic:`` prefix is checked, so the text after it
+is not matched against the node's inventory.
+
+How the component is used
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The ``component`` value is not sent to the BMC. Ironic submits each image
+with the Redfish ``UpdateService.SimpleUpdate`` action, passing only the
+image URL (and the system as the ``Targets`` value when the BMC manages more
+than one system). The BMC decides which device the image applies to from
+the image itself.
+
+Ironic uses the ``component`` value only to choose how it monitors the
+update and when it reboots the node:
+
+.. csv-table::
+    :header: "Component", "Update handling"
+    :widths: 30, 120
+
+    "bmc", "The node is not rebooted. Ironic waits for the BMC to become
+    responsive and its Redfish resources to be stable again, then checks
+    the BMC firmware version."
+    "bios", "The node is rebooted as soon as the update task starts, so that
+    the new firmware is applied."
+    "nic:<NIC_REDFISH_ID>", "Ironic watches the update task. If the task is
+    still starting after ``[redfish]firmware_update_nic_starting_wait``
+    seconds, the node is rebooted to start the update. If the task starts
+    running, the node is rebooted after the task completes."
+
+Because the component only selects this handling, an image for a device
+that is not in the list above, such as a storage controller, can still be
+applied with the ``update`` step. Choose the component whose update handling
+best suits the device, usually ``nic:`` followed by a descriptive name, for
+example ``nic:raid-controller``. The image is applied only if the BMC accepts
+it through ``SimpleUpdate``.
+
 For ``url`` currently ``http``, ``https``, ``swift`` and ``file`` schemes are
 supported.
 
