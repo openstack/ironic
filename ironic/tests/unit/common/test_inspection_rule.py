@@ -786,6 +786,38 @@ class TestOperators(TestInspectionRules):
                                          self.plugin_data)
             self.assertTrue(result3)
 
+    def test_is_empty_with_unreachable_field(self):
+        """A field whose parent is null or not a container is empty."""
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            op = inspection_rules.operators.EmptyOperator()
+            for parent in (None, 'not-a-dict', []):
+                test_inventory = dict(self.inventory, chassis=parent)
+                for condition_op, expected in (('is-empty', True),
+                                               ('!is-empty', False)):
+                    condition = {
+                        'op': condition_op,
+                        'args': {
+                            'value': '{inventory[chassis][mac_address]}'},
+                    }
+                    result = op.check_condition(task, condition,
+                                                test_inventory,
+                                                self.plugin_data)
+                    self.assertEqual(expected, result,
+                                     '%s with chassis=%r'
+                                     % (condition_op, parent))
+
+    def test_inverted_is_empty_with_missing_field(self):
+        """!is-empty is false for a field missing from the inventory."""
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            condition = {
+                'op': '!is-empty',
+                'args': {'value': '{inventory[i.do.not.exist]}'}
+            }
+            op = inspection_rules.operators.EmptyOperator()
+            self.assertFalse(op.check_condition(task, condition,
+                                                self.inventory,
+                                                self.plugin_data))
+
 
 class TestActions(TestInspectionRules):
     """Test inspection rule actions"""
