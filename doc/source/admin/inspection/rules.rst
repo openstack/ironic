@@ -396,6 +396,38 @@ level within the structure will be recursively formatted as well:
             cpu_arch: "{inventory[cpu][architecture]}"
             bmc_address: "{inventory[bmc_address]}"
 
+Case conversion
+~~~~~~~~~~~~~~~
+
+A replacement field can be converted to lower or upper case by adding a
+conversion flag after the field name:
+
+* ``!l`` - converts the value to lower case, e.g.
+  ``{inventory[interfaces][0][mac_address]!l}``.
+* ``!u`` - converts the value to upper case, e.g.
+  ``{inventory[system_vendor][serial_number]!u}``.
+
+Values that are not strings, such as numbers, are converted to a string
+first. This is useful when a value must be stored in a consistent case, for
+example a MAC address that hardware may report in either case:
+
+.. code-block:: yaml
+
+    actions:
+      - op: "set-attribute"
+        args:
+          path: "/properties/chassis_mac"
+          value: "{inventory[interfaces][0][mac_address]!l}"
+
+These flags are in addition to the standard ``!s``, ``!r`` and ``!a``
+conversions described in Python's
+`format string syntax <https://docs.python.org/3/library/string.html#format-string-syntax>`_.
+As in Python, a conversion flag is a single character and comes before any
+format specification, so ``{inventory[bmc_address]!u:>20}`` converts the
+value to upper case and then right-aligns it. An unknown flag, or a
+multi-character one such as ``!lower``, fails to interpolate and leaves the
+literal, unformatted string in place.
+
 .. _inspection-rules-testing:
 
 Testing rules

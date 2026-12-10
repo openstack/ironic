@@ -1,0 +1,8 @@
+---
+features:
+  - |
+    Inspection rule replacement fields support two new conversion flags:
+    ``!l`` converts a value to lower case and ``!u`` converts it to upper
+    case, for example ``{inventory[interfaces][0][mac_address]!l}``. They
+    can be used anywhere variables are interpolated, such as the ``value``
+    of a ``set-attribute`` action.
