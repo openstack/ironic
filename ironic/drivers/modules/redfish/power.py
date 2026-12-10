@@ -154,7 +154,11 @@ class RedfishPower(base.PowerInterface):
         except sushy.exceptions.HTTPError as e:
             # Handle HTTP 400 (BadRequest) and 409 (Conflict) errors where
             # the BMC indicates the node is already in the desired state
-            if e.status_code in (400, 409):
+            # A reboot is an action, not a target power state. A system that
+            # remains powered on does not prove that it rebooted.
+            if (e.status_code in (400, 409)
+                    and power_state not in (states.REBOOT,
+                                            states.SOFT_REBOOT)):
                 target_state = TARGET_STATE_MAP.get(power_state, power_state)
 
                 # Refresh system state to get current power state from BMC
