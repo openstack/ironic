@@ -1,0 +1,11 @@
+---
+fixes:
+  - |
+    Fixes the UEFI GRUB PXE template not passing ``BOOTIF`` to the agent.
+    Without this parameter, inspection could fail to identify the PXE
+    boot interface and set the port's ``pxe_enabled`` field to ``false``,
+    preventing subsequent network boots for cleaning or deployment.
+    The deploy and ramdisk boot entries now pass GRUB's default network
+    MAC address to the agent. Operators using custom UEFI GRUB templates
+    should add ``BOOTIF=$net_default_mac`` to the kernel command line.
+    Affected ports must have ``pxe_enabled`` set back to ``true``.
