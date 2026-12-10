@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Redfish hard and soft reboot requests now report a BMC rejection even
+    when the node remains powered on. A powered-on state no longer causes
+    a rejected reboot to be treated as successful.

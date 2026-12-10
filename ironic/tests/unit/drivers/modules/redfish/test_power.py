@@ -201,20 +201,16 @@ class RedfishPowerTestCase(db_base.DbTestCase):
                 states.POWER_OFF,
                 sushy.RESET_GRACEFUL_SHUTDOWN,
             ),
-            (
-                states.SOFT_REBOOT,
-                states.POWER_ON,
-                sushy.RESET_GRACEFUL_RESTART
-            ),
             (states.POWER_OFF, states.POWER_OFF, sushy.RESET_FORCE_OFF),
             (states.POWER_ON, states.POWER_ON, sushy.RESET_ON),
-            (states.REBOOT, states.POWER_ON, sushy.RESET_FORCE_RESTART),
             (states.POWER_OFF, None, sushy.RESET_FORCE_OFF),
         ]
 
         failure_scenarios = [
             (states.POWER_OFF, states.POWER_ON),
             (states.POWER_ON, states.POWER_OFF),
+            (states.REBOOT, states.POWER_ON),
+            (states.SOFT_REBOOT, states.POWER_ON),
         ]
 
         for target_state, final_state, expected_reset in success_scenarios:
@@ -310,10 +306,12 @@ class RedfishPowerTestCase(db_base.DbTestCase):
 
             fake_system.reset_mock()
 
-        # Test scenarios where node is NOT in target state (should fail)
+        # Test scenarios where the BMC error must propagate.
         failure_scenarios = [
             (states.POWER_OFF, sushy.SYSTEM_POWER_STATE_ON, error_409_off),
             (states.POWER_ON, sushy.SYSTEM_POWER_STATE_OFF, error_409_on),
+            (states.REBOOT, sushy.SYSTEM_POWER_STATE_ON, error_409_on),
+            (states.SOFT_REBOOT, sushy.SYSTEM_POWER_STATE_ON, error_409_on),
         ]
 
         for target_state, power_state, error in failure_scenarios:
