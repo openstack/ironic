@@ -76,18 +76,29 @@ hardware type by default::
     enable_service key
     enable_service memory_tracker
     enable_service mysql
-    # NOTE(JayF): q-* is an old way of referring to neutron (fka quantum)
-    #             services. As of 2025-05-30, devstack won't work with all q-
-    #             configurations; it also won't work with all neutron-
-    #             service. Defining both gives us best possible behavior.
-    enable_service neutron-api q-api
-    enable_service neutron-agent q-agt
-    enable_service neutron-dhcp q-dhcp
-    enable_service neutron-l3 q-l3
-    enable_service neutron-metadata-agent q-meta
-    enable_service neutron-metering q-metering
-
     enable_service rabbit
+
+    # NOTE(JayF): Devstack only treats neutron as enabled if at least one q-*
+    #             service is enabled.
+    enable_service neutron-api q-svc
+
+    # Below is config to enable OVN with Ironic+Neutron
+    enable_service ovsdb-server ovs-vswitchd
+    enable_service ovn-northd ovn-controller
+    enable_service neutron-ovn-agent q-ovn-agent
+    Q_AGENT=ovn
+    Q_ML2_PLUGIN_MECHANISM_DRIVERS=ovn
+    Q_ML2_TENANT_NETWORK_TYPE=vlan
+
+    # To instead use OVS, comment out the above block
+    # and comment out the one below
+    #enable_service neutron-agent q-agt
+    #enable_service neutron-dhcp q-dhcp
+    #enable_service neutron-l3 q-l3
+    #enable_service neutron-metadata-agent q-meta
+    #Q_AGENT=openvswitch
+    #Q_ML2_PLUGIN_MECHANISM_DRIVERS=openvswitch
+    #Q_ML2_TENANT_NETWORK_TYPE=vxlan
 
     # Credentials
     ADMIN_PASSWORD=password
@@ -105,9 +116,9 @@ hardware type by default::
     # Create 3 virtual machines to pose as Ironic's baremetal nodes.
     IRONIC_VM_COUNT=3
     IRONIC_BAREMETAL_BASIC_OPS=True
-    DEFAULT_INSTANCE_TYPE=baremetal
 
     IRONIC_RPC_TRANSPORT=json-rpc
+    IRONIC_AGENT_IMAGE_DOWNLOAD_SOURCE=http
 
     # Enable additional hardware types, if needed.
     #IRONIC_ENABLED_HARDWARE_TYPES=ipmi,fake-hardware
@@ -133,6 +144,10 @@ hardware type by default::
     IRONIC_BUILD_DEPLOY_RAMDISK=False
 
     INSTALL_TEMPEST=False
+
+    # NOTE(JayF): Even with nova disabled, this value triggers behaviors
+    #             in devstack around networking config that requires us
+    #             to still set it here
     VIRT_DRIVER=ironic
 
     # By default, DevStack creates a 10.0.0.0/24 network for instances.
@@ -142,12 +157,6 @@ hardware type by default::
     FIXED_RANGE=10.1.0.0/20
     IPV4_ADDRS_SAFE_TO_USE=10.1.0.0/20
     NETWORK_GATEWAY=10.1.0.1
-
-    # Networking configuration. DevStack defaults to OVN. To use the
-    # legacy OVS agent instead, uncomment the lines below.
-    # Q_AGENT=openvswitch
-    # Q_ML2_PLUGIN_MECHANISM_DRIVERS=openvswitch
-    # Q_ML2_TENANT_NETWORK_TYPE=vxlan
 
     # Log all output to files
     LOGFILE=/opt/stack/devstack.log
