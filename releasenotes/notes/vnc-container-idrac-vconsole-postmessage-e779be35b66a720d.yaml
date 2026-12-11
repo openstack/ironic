@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    Fixes the ``redfish-graphical`` console of Dell iDRAC9 BMCs in the
+    console container (``tools/vnc-container``) hanging at
+    "Connecting Viewer..." on recent firmware (seen on 7.00.00.185). This
+    firmware no longer reads the virtual console keys from the URL and
+    expects them to be posted to the page; the console extension now does so.
+    See `bug 2191700 <https://bugs.launchpad.net/ironic/+bug/2191700>`_.
