@@ -21,11 +21,10 @@ backend.init_backend(backend.BackendType.THREADING)
 
 from ironic.common import i18n  # noqa
 
-# NOTE(TheJulia): We are setting a default thread stack size for all the
-# following thread invocations. Ultimately, while the python minimum is
-# any positive number with a minimum of 32768 Bytes, in 4096 Byte
-# increments. On some distributions/kernel configs this value can be
-# smaller, however, this works on every tested linux distribution.
+# Native service threads import drivers and their dependencies at startup.
+# A 128 KiB stack is insufficient for these imports with Python 3.14, causing
+# RecursionError or a parser stack overflow. Use 256 KiB by default, retaining
+# IRONIC_THREAD_STACK_SIZE as an override (0 selects the platform default).
 threading.stack_size(
-    int(os.environ.get('IRONIC_THREAD_STACK_SIZE', 131072)))
+    int(os.environ.get('IRONIC_THREAD_STACK_SIZE', 262144)))
 i18n.install('ironic')
