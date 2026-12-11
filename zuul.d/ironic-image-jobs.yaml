@@ -25,3 +25,35 @@
     required-projects:
       - opendev.org/openstack/diskimage-builder
       - opendev.org/openstack/requirements
+
+- job:
+    name: ironic-tempest-partition-image-uefi
+    parent: ironic-base
+    description: Deploy the published Debian partition image with UEFI and local boot.
+    files:
+      - ^devstack/common_settings$
+      - ^devstack/lib/ironic$
+      - ^devstack/plugin.sh$
+      - ^ironic/(common/images|drivers/modules/(agent|deploy_utils|image_utils|pxe))\.py$
+      - ^zuul.d/(ironic-image-jobs|project)\.yaml$
+    # The partition-image test normally skips when the image is configured for
+    # netboot. Keep this job focused on that test and make a skip fail the job.
+    failure-output:
+      - '\{\d+\} .*test_baremetal_server_ops_partition_image.* \[[\d.]+s\] \.\.\. SKIPPED'
+    vars:
+      tempest_test_regex: test_baremetal_server_ops_partition_image
+      tempest_concurrency: 1
+      devstack_localrc:
+        DEFAULT_INSTANCE_USER: debian
+        IRONIC_AUTOMATED_CLEAN_ENABLED: False
+        IRONIC_BOOT_MODE: uefi
+        IRONIC_ENABLED_BOOT_INTERFACES: pxe
+        IRONIC_IPXE_ENABLED: False
+        IRONIC_PARTITIONED_IMAGE_NAME: ironic-partition-debian-trixie
+        IRONIC_PARTITIONED_IMAGE_URL: https://tarballs.openstack.org/ironic/partition-image/ironic-partition-debian-trixie.qcow2
+        IRONIC_PARTITIONED_IMAGE_KERNEL_URL: https://tarballs.openstack.org/ironic/partition-image/ironic-partition-debian-trixie.vmlinuz
+        IRONIC_PARTITIONED_IMAGE_INITRD_URL: https://tarballs.openstack.org/ironic/partition-image/ironic-partition-debian-trixie.initrd
+        IRONIC_TEMPEST_WHOLE_DISK_IMAGE: False
+        IRONIC_VM_COUNT: 1
+        IRONIC_VM_EPHEMERAL_DISK: 1
+        IRONIC_VM_SPECS_DISK: 10

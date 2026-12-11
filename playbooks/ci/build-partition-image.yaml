@@ -67,8 +67,9 @@
     - name: Generate artifact checksums
       ansible.builtin.shell:
         cmd: >-
-          sha256sum {{ image_artifact_dir }}/{{ image_prefix }}.{{ item }}
+          sha256sum {{ image_prefix }}.{{ item }}
           > {{ image_artifact_dir }}/{{ image_prefix }}.{{ item }}.sha256
+        chdir: "{{ image_artifact_dir }}"
       delegate_to: localhost
       loop:
         - qcow2

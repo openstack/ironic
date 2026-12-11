@@ -17,6 +17,8 @@
               - ^playbooks/ci/elements/partition-image-uefi/.*$
               - ^zuul.d/ironic-image-jobs.yaml$
               - ^zuul.d/project.yaml$
+        - ironic-tempest-partition-image-uefi:
+            voting: false
         - ironic-tox-mypy
         - ironic-tox-inspection-rules
         - ironic-tox-unit-mysql-migrations
