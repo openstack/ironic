@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    Fixes an issue that tenant ports are left unbinded in case of BMC power
+    control failed during tearing down. It may cause uncleard configurations
+    at network side and fails subsequent port operations.
