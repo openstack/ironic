@@ -670,13 +670,15 @@ class PortsController(rest.RestController):
 
         portgroup = None
         if port.get('portgroup_uuid'):
+            portgroup_ident = port.pop('portgroup_uuid')
             try:
                 portgroup = objects.Portgroup.get(api.request.context,
-                                                  port.pop('portgroup_uuid'))
+                                                  portgroup_ident)
+                # A port may only be a member of a portgroup on its own node.
+                # Keep this message in sync with the one in patch().
                 if portgroup.node_id != node.id:
-                    raise exception.BadRequest(_('Port can not be added to a '
-                                                 'portgroup belonging to a '
-                                                 'different node.'))
+                    raise exception.BadRequest(
+                        _('Invalid portgroup %s.') % portgroup_ident)
                 # NOTE(lucasagomes): Create the portgroup_id attribute
                 #                    on-the-fly to satisfy the api ->
                 #                    rpc object conversion.

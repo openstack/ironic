@@ -2359,14 +2359,20 @@ class TestPost(test_api_base.BaseApiTest):
                                             'test-topic')
 
     def test_create_port_portgroup_different_nodes(self, mock_create):
+        other_node = obj_utils.create_test_node(
+            self.context, id=42, uuid=uuidutils.generate_uuid(),
+            name='other-node')
         pdict = post_get_test_port(
             portgroup_uuid=self.portgroup.uuid,
-            node_uuid=uuidutils.generate_uuid())
+            node_uuid=other_node.uuid)
 
         response = self.post_json('/ports', pdict, headers=self.headers,
                                   expect_errors=True)
         self.assertEqual('application/json', response.content_type)
         self.assertEqual(http_client.BAD_REQUEST, response.status_int)
+        self.assertIn('Invalid portgroup %s.' % self.portgroup.uuid,
+                      response.json['error_message'])
+        self.assertNotIn(self.node.uuid, response.json['error_message'])
         self.assertFalse(mock_create.called)
 
     def test_create_port_portgroup_old_api_version(self, mock_create):
