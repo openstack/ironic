@@ -211,6 +211,9 @@ enabled and use the ``ipmi`` hardware type with this config::
     # Q_ML2_PLUGIN_MECHANISM_DRIVERS="openvswitch"
     # Q_ML2_TENANT_NETWORK_TYPE="vxlan"
     # Q_USE_SECGROUP="False"
+    #
+    # When enabling OVS, also comment the item below which is required for OVN
+    Q_ML2_TENANT_NETWORK_TYPE="vlan"
 
     # By default, devstack assumes you have IPv4 and IPv6 access. If you are on
     # a host with IPv6 disabled, set the value below.
