@@ -296,7 +296,7 @@
         q-l3: False
         ovn-controller: True
         ovn-northd: True
-        q-ovn-metadata-agent: True
+        q-ovn-metadata-agent: false
 
 - job:
     name: ironic-standalone-redfish
@@ -612,7 +612,7 @@
         q-l3: False
         ovn-controller: True
         ovn-northd: True
-        q-ovn-metadata-agent: True
+        q-ovn-metadata-agent: false
         n-api: False
         n-api-meta: False
         n-cond: False
@@ -652,7 +652,7 @@
         ovn-controller: True
         ovn-northd: True
         ovn-vswitchd: True
-        q-ovn-metadata-agent: True
+        q-ovn-metadata-agent: False
 
 - job:
     name: ironic-tempest-bfv
@@ -1145,7 +1145,7 @@
         ovn-controller: true
         ovn-northd: true
         ovsdb-server: true
-        q-ovn-metadata-agent: true
+        q-ovn-metadata-agent: False
         q-metering: false
         swift: true
       devstack_plugins:
