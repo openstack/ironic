@@ -1362,7 +1362,8 @@ def get_image_service(image_href, client=None, context=None):
     return cls()
 
 
-def get_image_service_auth_override(node, permit_user_auth=True):
+def get_image_service_auth_override(node, permit_user_auth=True,
+                                    permit_driver_info_fallback=True):
     """Collect image service authentication overrides
 
     This method is intended to collect authentication credentials
@@ -1380,6 +1381,13 @@ def get_image_service_auth_override(node, permit_user_auth=True):
                              never be performed with user credentials, and
                              only the caller of this method knows if that
                              is the case.
+    :param permit_driver_info_fallback: Option to allow the caller to
+                             indicate if falling back to driver_info
+                             credentials is permitted. The caller knows
+                             if the image source may be user controlled,
+                             in which case the
+                             ``[oci]permit_driver_info_credential_usage``
+                             option should be consulted.
     :returns: A dictionary with username and password keys containing
               credential to utilize or None if no value found.
     """
@@ -1435,7 +1443,8 @@ def get_image_service_auth_override(node, permit_user_auth=True):
                 "Obtained OCI credential from node %s instance_info field.",
                 node.uuid
             )
-    if not possible_secret and "image_pull_secret" in node.driver_info:
+    if (not possible_secret and permit_driver_info_fallback
+            and "image_pull_secret" in node.driver_info):
         # Otherwise it might be present as part of the driver_info.
         possible_secret = __extract_secret(node.driver_info)
         if possible_secret:

@@ -1182,7 +1182,10 @@ def cache_instance_image(ctx, node, force_raw=None, expected_format=None,
     else:
         uuid = i_info['image_source']
 
-    img_auth = image_service.get_image_service_auth_override(node)
+    img_auth = image_service.get_image_service_auth_override(
+        node,
+        permit_driver_info_fallback=CONF.oci
+        .permit_driver_info_credential_usage)
 
     LOG.debug("Fetching image %(image)s for node %(uuid)s",
               {'image': uuid, 'uuid': node.uuid})
@@ -1267,7 +1270,10 @@ def _validate_image_url(node, url, secret=False, inspect_image=None,
         # work, which is a good and bad thing at the same time. :/
         if image_service.is_container_registry_url(url):
             oci = image_service.OciImageService()
-            image_auth = image_service.get_image_service_auth_override(node)
+            image_auth = image_service.get_image_service_auth_override(
+                node,
+                permit_driver_info_fallback=CONF.oci
+                .permit_driver_info_credential_usage)
             oci.set_image_auth(url, image_auth)
             oci.validate_href(url, secret)
         else:
@@ -1617,7 +1623,10 @@ def build_instance_info_for_deploy(task):
         # We will setup things so _cache_and_convert_image can do the needful
         # Or just validate the remote url data.
         oci = image_service.OciImageService()
-        image_auth = image_service.get_image_service_auth_override(task.node)
+        image_auth = image_service.get_image_service_auth_override(
+            task.node,
+            permit_driver_info_fallback=CONF.oci
+            .permit_driver_info_credential_usage)
         oci.set_image_auth(image_source, image_auth)
 
         # Ask the image service method to identify and gather

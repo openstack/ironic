@@ -958,7 +958,10 @@ class BootcAgentDeploy(CustomAgentDeploy):
         # bootc runs in the target container as well, so ... hmmm
         configdrive = configdrive_utils.get_configdrive_image(node)
 
-        img_auth = image_service.get_image_service_auth_override(task.node)
+        img_auth = image_service.get_image_service_auth_override(
+            task.node,
+            permit_driver_info_fallback=CONF.oci
+            .permit_driver_info_credential_usage)
 
         if not img_auth:
             fqdn = urlparse.urlparse(image_source).netloc
@@ -1031,7 +1034,9 @@ class BootcAgentDeploy(CustomAgentDeploy):
         try:
             oci = image_service.OciImageService()
             image_auth = image_service.get_image_service_auth_override(
-                node)
+                node,
+                permit_driver_info_fallback=CONF.oci
+                .permit_driver_info_credential_usage)
             oci.set_image_auth(image_source, image_auth)
 
             image_download_source = deploy_utils.get_image_download_source(

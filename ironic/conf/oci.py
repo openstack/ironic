@@ -55,6 +55,22 @@ opts = [
                       'and the file can be updated as Ironic operates '
                       'in the event pre-shared tokens need to be '
                       'regenerated.')),
+    cfg.BoolOpt('permit_driver_info_credential_usage',
+                default=True,
+                mutable=False,
+                help=_('Security: Permits the ``image_pull_secret`` '
+                       '``driver_info`` field to be utilized as a '
+                       'fallback credential when no ``instance_info`` '
+                       'pull secret is present on the node. Because the '
+                       'image source can be supplied or changed by a '
+                       'user or node lessee, this fallback may transmit '
+                       'the credential to a host chosen by the user or '
+                       'lessee. Operators are encouraged to set this '
+                       'option to ``False`` and utilize the '
+                       '``[oci]authentication_config`` option with '
+                       'per-registry pre-shared credentials instead. '
+                       'The default value will change to ``False`` in '
+                       'the 2027.1 release.')),
     cfg.BoolOpt('permit_fallback_to_http_transport',
                 default=False,
                 mutable=False,

@@ -119,7 +119,13 @@ As such, there are four available paths for providing configuration:
 * A node ``driver_info`` value of ``image_pull_secret``. This setting is
   similar to the ``instance_info`` setting, but may be utilized by an
   administrator of a baremetal node to define the specific registry
-  credential to utilize for the node.
+  credential to utilize for the node. Since the image source may be
+  supplied or changed by a user or node lessee, this credential can be
+  transmitted to a host of their choosing when it is used as a fallback
+  for the user supplied image source. The
+  :oslo.config:option:`oci.permit_driver_info_credential_usage` option
+  may be set to ``False`` to disable this fallback; its default will
+  change to ``False`` in the 2027.1 release.
 * The :oslo.config:option:`oci.authentication_config` which allows for
   a conductor process wide pre-shared secret configuration. This configuration
   value can be set to a file which parses the common auth configuration
