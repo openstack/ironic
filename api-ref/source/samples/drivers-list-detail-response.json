@@ -1,112 +1,6 @@
 {
   "drivers": [
     {
-      "default_bios_interface": null,
-      "default_boot_interface": null,
-      "default_console_interface": null,
-      "default_deploy_interface": null,
-      "default_firmware_interface": null,
-      "default_inspect_interface": null,
-      "default_management_interface": null,
-      "default_network_interface": null,
-      "default_power_interface": null,
-      "default_raid_interface": null,
-      "default_rescue_interface": null,
-      "default_storage_interface": null,
-      "default_vendor_interface": null,
-      "enabled_bios_interfaces": null,
-      "enabled_boot_interfaces": null,
-      "enabled_console_interfaces": null,
-      "enabled_deploy_interfaces": null,
-      "enabled_firmware_interfaces": null,
-      "enabled_inspect_interfaces": null,
-      "enabled_management_interfaces": null,
-      "enabled_network_interfaces": null,
-      "enabled_power_interfaces": null,
-      "enabled_raid_interfaces": null,
-      "enabled_rescue_interfaces": null,
-      "enabled_storage_interfaces": null,
-      "enabled_vendor_interfaces": null,
-      "hosts": [
-        "897ab1dad809"
-      ],
-      "links": [
-        {
-          "href": "http://127.0.0.1:6385/v1/drivers/agent_ipmitool",
-          "rel": "self"
-        },
-        {
-          "href": "http://127.0.0.1:6385/drivers/agent_ipmitool",
-          "rel": "bookmark"
-        }
-      ],
-      "name": "agent_ipmitool",
-      "properties": [
-        {
-          "href": "http://127.0.0.1:6385/v1/drivers/agent_ipmitool/properties",
-          "rel": "self"
-        },
-        {
-          "href": "http://127.0.0.1:6385/drivers/agent_ipmitool/properties",
-          "rel": "bookmark"
-        }
-      ],
-      "type": "classic"
-    },
-    {
-      "default_bios_interface": null,
-      "default_boot_interface": null,
-      "default_console_interface": null,
-      "default_deploy_interface": null,
-      "default_firmware_interface": null,
-      "default_inspect_interface": null,
-      "default_management_interface": null,
-      "default_network_interface": null,
-      "default_power_interface": null,
-      "default_raid_interface": null,
-      "default_rescue_interface": null,
-      "default_storage_interface": null,
-      "default_vendor_interface": null,
-      "enabled_bios_interfaces": null,
-      "enabled_boot_interfaces": null,
-      "enabled_console_interfaces": null,
-      "enabled_deploy_interfaces": null,
-      "enabled_firmware_interfaces": null,
-      "enabled_inspect_interfaces": null,
-      "enabled_management_interfaces": null,
-      "enabled_network_interfaces": null,
-      "enabled_power_interfaces": null,
-      "enabled_raid_interfaces": null,
-      "enabled_rescue_interfaces": null,
-      "enabled_storage_interfaces": null,
-      "enabled_vendor_interfaces": null,
-      "hosts": [
-        "897ab1dad809"
-      ],
-      "links": [
-        {
-          "href": "http://127.0.0.1:6385/v1/drivers/fake",
-          "rel": "self"
-        },
-        {
-          "href": "http://127.0.0.1:6385/drivers/fake",
-          "rel": "bookmark"
-        }
-      ],
-      "name": "fake",
-      "properties": [
-        {
-          "href": "http://127.0.0.1:6385/v1/drivers/fake/properties",
-          "rel": "self"
-        },
-        {
-          "href": "http://127.0.0.1:6385/drivers/fake/properties",
-          "rel": "bookmark"
-        }
-      ],
-      "type": "classic"
-    },
-    {
       "default_bios_interface": "no-bios",
       "default_boot_interface": "pxe",
       "default_console_interface": "no-console",
@@ -133,7 +27,7 @@
         "ansible",
         "direct"
       ],
-      "enabled_firmware_interface": [
+      "enabled_firmware_interfaces": [
         "no-firmware"
       ],
       "enabled_inspect_interfaces": [
