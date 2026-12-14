@@ -16,6 +16,7 @@
 
 import functools
 from http import client as http_client
+import inspect
 import json
 import sys
 import traceback
@@ -90,6 +91,9 @@ def body(body_arg):
     """
 
     def inner_function(function):
+        # Store this on the original function so validation decorators can
+        # discover it regardless of decorator order or copied wrapper metadata.
+        setattr(inspect.unwrap(function), 'body_argument', body_arg)
 
         @functools.wraps(function)
         def inner_body(*args, **kwargs):
