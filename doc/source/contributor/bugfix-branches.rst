@@ -92,9 +92,42 @@ A bugfix branch is supported for six months after its creation. Branches that
 have reached end-of-life (EOL) should be tagged and deleted. When creating a
 new bugfix branch, retire the oldest branch as needed.
 
-Retirement is currently a manual process. Only members of the
-``ironic-core`` or ``ironic-release`` groups can delete branches. To retire a
-branch:
+Retirement is initiated by a maintainer. Only members of the ``ironic-core``
+or ``ironic-release`` groups can delete branches.
+
+Retirement tool
+---------------
+
+The ``tools/retire_bugfix_branch.py`` script automates tagging and deletion.
+Run it from a checkout of the project whose branch is being retired (Ironic,
+ironic-python-agent, or networking-generic-switch). For the other projects,
+use the absolute path to the script in your Ironic checkout.
+
+.. code-block:: console
+
+   python3 tools/retire_bugfix_branch.py --list
+   python3 tools/retire_bugfix_branch.py bugfix/X.Y
+   python3 tools/retire_bugfix_branch.py --execute bugfix/X.Y
+
+Replace ``X.Y`` with the version of the branch to retire. The default is a
+dry-run. Only ``--execute`` creates and pushes a signed EOL
+tag and deletes the remote branch. Configure Git tag signing before executing.
+The tool uses the push destination of the ``gerrit`` remote for both reads and
+writes; select another configured remote with ``--remote NAME``. Verify that
+this remote points to the intended project before execution.
+
+The script does not check out or delete local branches or modify working-tree
+files. It verifies the signed tag and its remote target before deletion, and
+refuses deletion if the branch tip has changed. Existing tags are never
+overwritten: retries require the signed tag to match the branch tip. If a
+branch advances after its EOL tag was created, stop and resolve the mismatch
+with the maintainers instead of moving the tag. The tool does not decide
+whether a branch is old enough to retire.
+
+Manual procedure
+----------------
+
+Alternatively, retire a branch manually:
 
 #. Check out the bugfix branch locally, tracking the remote branch if needed:
 
