@@ -1,0 +1,10 @@
+---
+fixes:
+  - |
+    The Redfish power interface now uses a minimum default timeout of
+    150 seconds for power-on transitions on HPE iLO 7 BMCs when no explicit
+    operation timeout is supplied.
+    This accommodates firmware integrity checks that delay reporting the
+    powered-on state and can otherwise cause premature provisioning failures.
+    Larger configured timeouts and explicit operation timeouts are preserved.
+    Power-off waits and timeouts for other BMCs are unchanged.

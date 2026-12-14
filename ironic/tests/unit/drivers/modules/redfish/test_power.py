@@ -22,6 +22,7 @@ import sushy
 from ironic.common import exception
 from ironic.common import states
 from ironic.conductor import task_manager
+from ironic.conductor import utils as cond_utils
 from ironic.drivers.modules.redfish import management as redfish_mgmt
 from ironic.drivers.modules.redfish import power as redfish_power
 from ironic.drivers.modules.redfish import utils as redfish_utils
@@ -51,6 +52,117 @@ class RedfishPowerTestCase(db_base.DbTestCase):
             properties = task.driver.get_properties()
             for prop in redfish_utils.COMMON_PROPERTIES:
                 self.assertIn(prop, properties)
+
+    def test_get_power_on_timeout(self):
+        cases = [
+            ('HPE', 'iLO 7', sushy.MANAGER_TYPE_BMC, 120, 150),
+            ('HPE', 'iLO 7', sushy.MANAGER_TYPE_BMC, 60, 150),
+            (' hpe ', ' ILO 7 ', sushy.MANAGER_TYPE_BMC, 120, 150),
+            ('HPE', 'iLO 7', sushy.MANAGER_TYPE_BMC, 150, 150),
+            ('HPE', 'iLO 7', sushy.MANAGER_TYPE_BMC, 180, 180),
+            ('HPE', 'iLO 6', sushy.MANAGER_TYPE_BMC, 120, 120),
+            ('HPE', 'iLO 5', sushy.MANAGER_TYPE_BMC, 120, 120),
+            ('HPE', 'iLO 70', sushy.MANAGER_TYPE_BMC, 120, 120),
+            ('HPE', None, sushy.MANAGER_TYPE_BMC, 120, 120),
+            ('HPE', 'iLO 7', sushy.MANAGER_TYPE_RACK_MANAGER, 120, 120),
+            ('Dell', 'iDRAC', sushy.MANAGER_TYPE_BMC, 120, 120),
+            (None, None, sushy.MANAGER_TYPE_BMC, 120, 120),
+        ]
+        for vendor, model, manager_type, configured, expected in cases:
+            with self.subTest(vendor=vendor, model=model,
+                              manager_type=manager_type, timeout=configured):
+                self.config(power_state_change_timeout=configured,
+                            group='conductor')
+                system = mock.Mock(manufacturer=vendor, managers=[
+                    mock.Mock(model=model, manager_type=manager_type)])
+                self.assertEqual(expected, redfish_power._get_power_on_timeout(
+                    mock.Mock(node=self.node), system))
+
+    def test_get_power_on_timeout_multiple_managers(self):
+        self.config(power_state_change_timeout=120, group='conductor')
+        system = mock.Mock(manufacturer='HPE', managers=[
+            mock.Mock(model='Other', manager_type=sushy.MANAGER_TYPE_BMC),
+            mock.Mock(model='iLO 7', manager_type=sushy.MANAGER_TYPE_BMC)])
+        self.assertEqual(150, redfish_power._get_power_on_timeout(
+            mock.Mock(node=self.node), system))
+
+    def test_get_power_on_timeout_no_managers(self):
+        self.config(power_state_change_timeout=120, group='conductor')
+        for managers in ([], None):
+            system = mock.Mock(manufacturer='HPE', managers=managers)
+            self.assertEqual(120, redfish_power._get_power_on_timeout(
+                mock.Mock(node=self.node), system))
+
+    def test_get_power_on_timeout_manager_error(self):
+        self.config(power_state_change_timeout=120, group='conductor')
+        for error in (sushy.exceptions.MissingAttributeError,
+                      sushy.exceptions.SushyError):
+            system = mock.Mock(manufacturer='HPE')
+            type(system).managers = mock.PropertyMock(side_effect=error)
+            self.assertEqual(120, redfish_power._get_power_on_timeout(
+                mock.Mock(node=self.node), system))
+
+    def test_get_power_on_timeout_skips_manager_lookup(self):
+        for vendor, configured in (('Dell', 120), ('HPE', 180)):
+            self.config(power_state_change_timeout=configured,
+                        group='conductor')
+            system = mock.Mock(manufacturer=vendor)
+            managers = mock.PropertyMock()
+            type(system).managers = managers
+            self.assertEqual(configured,
+                             redfish_power._get_power_on_timeout(
+                                 mock.Mock(node=self.node), system))
+            managers.assert_not_called()
+
+    @mock.patch.object(redfish_power.time, 'sleep', autospec=True)
+    @mock.patch.object(cond_utils, 'node_wait_for_power_state', autospec=True)
+    def test_set_power_state_ilo7_timeout(self, mock_wait, mock_sleep):
+        self.config(power_state_change_timeout=120, group='conductor')
+        system = mock.Mock(manufacturer='HPE', managers=[
+            mock.Mock(model='iLO 7', manager_type=sushy.MANAGER_TYPE_BMC)])
+        task = mock.Mock(node=self.node)
+        for power_state in redfish_power.SET_POWER_STATE_MAP:
+            target = redfish_power.TARGET_STATE_MAP.get(power_state,
+                                                        power_state)
+            for timeout in (None, 30, 200):
+                with self.subTest(power_state=power_state, timeout=timeout):
+                    redfish_power._set_power_state(
+                        task, system, power_state, timeout=timeout)
+                    expected = (150 if timeout is None
+                                and target == states.POWER_ON else timeout)
+                    mock_wait.assert_called_once_with(
+                        task, target, timeout=expected)
+                    mock_wait.reset_mock()
+
+    @mock.patch.object(cond_utils, 'node_wait_for_power_state', autospec=True)
+    @mock.patch.object(redfish_mgmt.RedfishManagement, 'restore_boot_device',
+                       autospec=True)
+    @mock.patch.object(redfish_utils, 'get_system', autospec=True)
+    def test_reboot_ilo7_timeouts(
+            self, mock_get_system, mock_restore_bootdev, mock_wait):
+        self.config(power_state_change_timeout=120, group='conductor')
+        system = mock_get_system.return_value
+        system.manufacturer = 'HPE'
+        system.managers = [mock.Mock(
+            model='iLO 7', manager_type=sushy.MANAGER_TYPE_BMC)]
+        for initial_state in (sushy.SYSTEM_POWER_STATE_ON,
+                              sushy.SYSTEM_POWER_STATE_OFF):
+            for timeout in (None, 30):
+                with self.subTest(initial_state=initial_state,
+                                  timeout=timeout):
+                    system.power_state = initial_state
+                    with task_manager.acquire(self.context, self.node.uuid,
+                                              shared=False) as task:
+                        task.driver.power.reboot(task, timeout=timeout)
+                        calls = []
+                        if initial_state == sushy.SYSTEM_POWER_STATE_ON:
+                            calls.append(mock.call(task, states.POWER_OFF,
+                                                   timeout=timeout))
+                        calls.append(mock.call(
+                            task, states.POWER_ON,
+                            timeout=150 if timeout is None else timeout))
+                        self.assertEqual(calls, mock_wait.call_args_list)
+                    mock_wait.reset_mock()
 
     @mock.patch.object(redfish_utils, 'parse_driver_info', autospec=True)
     def test_validate(self, mock_parse_driver_info):
