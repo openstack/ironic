@@ -70,7 +70,8 @@ class BaseWSGIService(service.ServiceBase):
         self.server = wsgi.Server(
             bind_addr=bind_addr,
             wsgi_app=app,
-            server_name=name)
+            server_name=name,
+            request_queue_size=conf.request_queue_size)
 
         if use_ssl:
             cert_file = conf.cert_file

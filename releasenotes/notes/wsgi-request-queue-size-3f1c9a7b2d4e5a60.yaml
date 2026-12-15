@@ -1,0 +1,13 @@
+---
+fixes:
+  - |
+    Fixes an issue where the ``ironic-api`` and JSON-RPC servers listened
+    with the very small default connection backlog of ``5`` provided by the
+    ``cheroot`` WSGI server, which could result in refused or dropped
+    connections under bursty load, such as many nodes heartbeating at once.
+    The backlog is now configurable with the new ``[api]request_queue_size``
+    and ``[json_rpc]request_queue_size`` options, which default to ``128``.
+    The operating system may cap the effective value, for example via
+    ``net.core.somaxconn`` on Linux. See
+    `bug 2102371 <https://bugs.launchpad.net/ironic/+bug/2102371>`_ for
+    more information.
