@@ -2051,6 +2051,41 @@ class ServiceGetterTestCase(base.TestCase):
         self.assertDictEqual({'username': 'adminuser',
                               'password': 'adminpass'}, res)
 
+    def test_get_image_service_auth_override_driver_info_fallback_denied(
+            self):
+        """Test driver_info fallback is blocked when not permitted."""
+        test_node = mock.Mock()
+        test_node.instance_info = {}
+        test_node.driver_info = {
+            'image_pull_secret': 'adminuser:adminpass'}
+        res = image_service.get_image_service_auth_override(
+            test_node, permit_driver_info_fallback=False)
+        self.assertIsNone(res)
+
+    def test_get_image_service_auth_override_fallback_denied_user_secret(
+            self):
+        """Test user supplied credentials still work with fallback off."""
+        test_node = mock.Mock()
+        test_node.instance_info = {'image_pull_secret': 'usersecret'}
+        test_node.driver_info = {
+            'image_pull_secret': 'adminuser:adminpass'}
+        res = image_service.get_image_service_auth_override(
+            test_node, permit_driver_info_fallback=False)
+        self.assertDictEqual({'username': '',
+                              'password': 'usersecret'}, res)
+
+    def test_get_image_service_auth_override_fallback_denied_no_user(
+            self):
+        """Test both user auth and driver_info fallback denied."""
+        test_node = mock.Mock()
+        test_node.instance_info = {'image_pull_secret': 'usersecret'}
+        test_node.driver_info = {
+            'image_pull_secret': 'adminuser:adminpass'}
+        res = image_service.get_image_service_auth_override(
+            test_node, permit_user_auth=False,
+            permit_driver_info_fallback=False)
+        self.assertIsNone(res)
+
     def test_get_image_service_auth_override_password_with_colon(self):
         """Test that passwords containing colons are handled correctly."""
         test_node = mock.Mock()
