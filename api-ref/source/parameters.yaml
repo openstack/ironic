@@ -1139,6 +1139,18 @@ firmware_interface:
   in: body
   required: true
   type: string
+health:
+  description: |
+    The hardware health status of the node, as reported by its BMC. One of
+    ``OK``, ``Warning`` or ``Critical``, or ``null`` if the status has not been
+    retrieved, or the node's management interface does not support health
+    reporting. The value is refreshed by the conductor during power state
+    synchronization and can be disabled with the
+    ``[conductor]enable_health_monitoring`` configuration option. This field
+    is read-only and is available starting with API microversion 1.109.
+  in: body
+  required: false
+  type: string
 history_event:
   description: |
     The event message body which has been logged related to the node for

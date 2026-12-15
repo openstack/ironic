@@ -20,6 +20,7 @@
     "clean_steps": null
   },
   "extra": {},
+  "health": "OK",
   "inspect_interface": null,
   "inspection_finished_at": null,
   "inspection_started_at": null,
