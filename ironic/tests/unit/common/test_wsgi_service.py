@@ -42,7 +42,8 @@ class TestWSGIService(base.TestCase):
         self.assertEqual(2, test_service.workers)
         mock_server.assert_called_once_with(server_name=service_name,
                                             wsgi_app=test_service.app,
-                                            bind_addr=('0.0.0.0', 6385))
+                                            bind_addr=('0.0.0.0', 6385),
+                                            request_queue_size=128)
 
     @mock.patch.object(wsgi_service.wsgi, 'Server', autospec=True)
     def test_workers_set_correct_setting(self, mock_server):
@@ -99,7 +100,8 @@ class TestWSGIService(base.TestCase):
         srv = wsgi_service.WSGIService('ironic_api', CONF.api.enable_ssl_api)
         mock_server.assert_called_once_with(server_name=service_name,
                                             wsgi_app=srv.app,
-                                            bind_addr=('0.0.0.0', 6385))
+                                            bind_addr=('0.0.0.0', 6385),
+                                            request_queue_size=128)
 
         mock_ssl_adapter.assert_called_once_with(
             certificate='/path/to/cert',

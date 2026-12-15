@@ -43,6 +43,15 @@ opts = [
     cfg.Opt('unix_socket_mode', type=Octal(),
             help=_('File mode (an octal number) of the unix socket to '
                    'listen on. Ignored if unix_socket is not set.')),
+    cfg.IntOpt('request_queue_size',
+               default=128,
+               min=1,
+               help=_('The maximum number of pending connections the API '
+                      'server allows to queue on its listening socket '
+                      '(the listen() backlog) before new connections are '
+                      'refused or dropped. The effective value may be '
+                      'capped by the operating system, such as by '
+                      'net.core.somaxconn on Linux.')),
     cfg.IntOpt('max_limit',
                default=1000,
                mutable=True,
