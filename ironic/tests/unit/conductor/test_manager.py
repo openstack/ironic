@@ -6953,6 +6953,32 @@ class ManagerDoSyncPowerStateTestCase(db_base.DbTestCase):
 
         self.assertEqual("BMC timeout", self.node.last_error)
 
+    def test_last_error_kept_in_failure_state_on_power_match(
+            self, node_power_action):
+        self.config(group='conductor', node_history=True)
+        for state in sorted(states.FAILURE_STATES | {states.ERROR}):
+            with self.subTest(provision_state=state):
+                self.node.provision_state = state
+                self.node.last_error = "Cleaning timed out"
+                self.node.save()
+
+                self._do_sync_power_state(states.POWER_OFF, states.POWER_OFF)
+
+                self.assertEqual("Cleaning timed out", self.node.last_error)
+
+    @mock.patch.object(nova, 'power_update', autospec=True)
+    def test_last_error_kept_in_failure_state_on_unknown_to_known(
+            self, mock_power_update, node_power_action):
+        self.config(group='conductor', node_history=True)
+        self.node.provision_state = states.CLEANFAIL
+        self.node.last_error = "Cleaning timed out"
+        self.node.save()
+
+        self._do_sync_power_state(None, states.POWER_OFF)
+
+        self.assertEqual(states.POWER_OFF, self.node.power_state)
+        self.assertEqual("Cleaning timed out", self.node.last_error)
+
     def test_health_monitoring_enabled_by_default(self, node_power_action):
         # Health monitoring should run by default
         # Mock get_node_health to verify it gets called
