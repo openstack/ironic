@@ -17,6 +17,7 @@
   },
   "driver_internal_info": {},
   "extra": {},
+  "health": "OK",
   "inspect_interface": null,
   "inspection_finished_at": null,
   "inspection_started_at": null,

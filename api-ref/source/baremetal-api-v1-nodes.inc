@@ -125,6 +125,9 @@ supplied when the Node is created, or the resource may be updated later.
 .. versionadded:: 1.104
   Introduced the ``instance_name`` field.
 
+.. versionadded:: 1.109
+  Introduced the read-only ``health`` field.
+
 Normal response codes: 201
 
 Error codes: 400,403,406
@@ -249,6 +252,7 @@ microversion 1.95.
     - retired: retired
     - retired_reason: retired_reason
     - disable_power_off: disable_power_off
+    - health: health
 
 **Example JSON representation of a Node:**
 
@@ -321,6 +325,10 @@ provision state, and maintenance setting for each Node.
 
 .. versionadded:: 1.104
   Introduced the ``instance_name`` query parameter and response field.
+
+.. versionadded:: 1.109
+  Introduced the read-only ``health`` field, which can be requested using the
+  ``fields`` parameter.
 
 Normal response codes: 200
 
@@ -424,6 +432,9 @@ Nova instance, eg. with a request to ``v1/nodes/detail?instance_uuid={NOVA INSTA
 .. versionadded:: 1.104
   Introduced the ``instance_name`` field.
 
+.. versionadded:: 1.109
+  Introduced the read-only ``health`` field.
+
 
 Normal response codes: 200
 
@@ -525,6 +536,7 @@ Response
     - created_at: created_at
     - updated_at: updated_at
     - disable_power_off: disable_power_off
+    - health: health
 
 **Example detailed list of Nodes:**
 
@@ -588,6 +600,9 @@ only the specified set.
 
 .. versionadded:: 1.104
   Introduced the ``instance_name`` field.
+
+.. versionadded:: 1.109
+  Introduced the read-only ``health`` field.
 
 Normal response codes: 200
 
@@ -661,6 +676,7 @@ Response
     - allocation_uuid: allocation_uuid
     - network_data: network_data
     - disable_power_off: disable_power_off
+    - health: health
 
 **Example JSON representation of a Node:**
 
@@ -689,6 +705,10 @@ managed through sub-resources.
 
 .. versionadded:: 1.104
   Introduced the ability to set/unset node's instance_name.
+
+.. versionadded:: 1.109
+  Introduced the read-only ``health`` field in the response. It cannot be
+  modified using this endpoint.
 
 Normal response codes: 200
 
@@ -774,6 +794,7 @@ Response
     - allocation_uuid: allocation_uuid
     - network_data: network_data
     - disable_power_off: disable_power_off
+    - health: health
 
 **Example JSON representation of a Node:**
 
