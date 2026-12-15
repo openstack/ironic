@@ -4744,13 +4744,20 @@ def do_sync_power_state(task, count):
     max_retries = CONF.conductor.power_state_sync_max_retries
 
     def _clear_last_error_if_needed(node, reason):
+        if not (CONF.conductor.node_history and node.last_error):
+            return
         # A power interface that cannot sync power has confirmed nothing.
-        if (CONF.conductor.node_history and node.last_error
-                and task.driver.power.supports_power_sync(task)):
-            LOG.info("Clearing last_error for node %(node)s after %(reason)s.",
-                     {'node': node.uuid, 'reason': reason})
-            node.last_error = None
-            node.save()
+        if not task.driver.power.supports_power_sync(task):
+            return
+        # A node in a failure or error state keeps its last_error: it
+        # explains the failure to the operator.
+        if (node.provision_state in states.FAILURE_STATES
+            or node.provision_state == states.ERROR):
+            return
+        LOG.info("Clearing last_error for node %(node)s after %(reason)s.",
+                 {'node': node.uuid, 'reason': reason})
+        node.last_error = None
+        node.save()
 
     # If power driver info can not be validated, and node has no prior state,
     # do not attempt to sync the node's power state.

@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    Fixes the periodic power state sync clearing the ``last_error`` field of
+    nodes in a failure state, such as ``clean failed`` or ``deploy failed``,
+    or in the ``error`` state. With ``[conductor]node_history`` enabled, the
+    reason a node failed disappeared from the node shortly after the failure
+    and was only visible in the node history. Such nodes now keep their
+    ``last_error`` until their next operation.
