@@ -69,8 +69,11 @@ Rule fields
 * ``description`` - Human-readable description of the rule's purpose.
 * ``priority`` - Integer controlling the order in which rules are evaluated.
   Higher values run first.
-* ``sensitive`` - When ``true``, the rule and its actions are masked in logs
-  to protect credentials or other sensitive data. Defaults to ``false``.
+* ``sensitive`` - When ``true``, the rule's conditions and actions are hidden
+  from API responses and notifications, and, if
+  :oslo.config:option:`inspection_rules.mask_secrets` is ``sensitive``, the
+  rule sees unmasked inspection data (see `Masking secrets`_). Defaults to
+  ``false``.
 * ``phase`` - The inspection phase in which the rule runs. Currently ``main``
   is the only supported phase.
 * ``conditions`` - List of conditions that must all evaluate to ``true`` for
@@ -427,6 +430,45 @@ format specification, so ``{inventory[bmc_address]!u:>20}`` converts the
 value to upper case and then right-aligns it. An unknown flag, or a
 multi-character one such as ``!lower``, fails to interpolate and leaves the
 literal, unformatted string in place.
+
+.. _inspection-rules-masking:
+
+Masking secrets
+---------------
+
+The :oslo.config:option:`inspection_rules.mask_secrets` option controls
+whether secrets in the inventory and plugin data are masked from rules:
+
+* ``always`` (the default) - secrets are masked for every rule.
+* ``sensitive`` - secrets are masked except for rules with ``sensitive`` set
+  to ``true``.
+* ``never`` - secrets are never masked.
+
+When masking applies, the value of any key named ``password``,
+``auth_token`` or ``bmc_password``, at any level of the inventory or plugin
+data, reads as ``***``. Replacement fields that read a private attribute,
+such as ``{inventory._data}``, are not interpolated.
+
+.. warning::
+   Masking only limits what a rule can read from the inventory and plugin
+   data. It does not prevent secrets from being copied elsewhere, and it is
+   not a security boundary between rule authors and secrets:
+
+   * The ``node`` object is not masked. A rule can read, for example,
+     ``{node.driver_info[ipmi_password]}`` whatever the value of
+     :oslo.config:option:`inspection_rules.mask_secrets`.
+   * A rule that sees unmasked data can copy a secret into a field that the
+     API does not mask, such as ``extra`` or ``properties``, or into the
+     plugin data, where anyone able to read that field can see it.
+   * Only the key names listed above are masked. Secrets stored under other
+     keys are passed to rules as they are.
+   * :doc:`hooks` run before rules and receive unmasked data. A hook can
+     copy a secret anywhere.
+   * The stored inspection data returned by the
+     ``/v1/nodes/{node_ident}/inventory`` API is not masked.
+
+   Allow only trusted users to create inspection rules, and review rules and
+   hooks for anything that copies secrets into unmasked fields.
 
 .. _inspection-rules-testing:
 
