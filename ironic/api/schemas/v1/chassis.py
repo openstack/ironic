@@ -124,11 +124,7 @@ _chassis_response_body = {
         'description': {'type': ['string', 'null'], 'maxLength': 255},
         'extra': {'type': ['object', 'null']},
         'links': response_types.links,
-        # ``convert_with_links`` emits a list containing the links list.
-        'nodes': {
-            'type': 'array',
-            'items': response_types.links,
-        },
+        'nodes': response_types.links,
         'updated_at': {'type': ['string', 'null'], 'format': 'date-time'},
         'uuid': response_types.uuid,
     },
