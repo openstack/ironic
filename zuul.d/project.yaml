@@ -68,7 +68,11 @@
         ###############################################################
         # CI Jobs Below this line may be *removed* on Stable Branches #
         ###############################################################
-        - ironic-standalone-anaconda
+        # NOTE(cardoe): Non-voting due to the CentOS mirror serving
+        # inconsistent data: the treeinfo and stage2 image do not match
+        # the kernel being booted, so the anaconda install fails.
+        - ironic-standalone-anaconda:
+            voting: false
         # NOTE(TheJulia): At present, metal3 doesn't leverage
         # stable branches, and as far as we are aware this job
         # can be removed once this branch is made stable.
@@ -120,7 +124,10 @@
         - openstacksdk-functional-devstack:
             files:
               - ^ironic/api/.*$
-        - ironic-standalone-anaconda
+        # NOTE(cardoe): Non-voting due to the CentOS mirror serving
+        # inconsistent data: the treeinfo and stage2 image do not match
+        # the kernel being booted, so the anaconda install fails.
+        # - ironic-standalone-anaconda
         # NOTE(rpittau): Currently broken because of an issue with parted
         # NOTE(TheJulia): At present, metal3 doesn't leverage
         # stable branches, and as far as we are aware these jobs
