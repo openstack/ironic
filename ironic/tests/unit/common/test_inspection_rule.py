@@ -1391,6 +1391,38 @@ class TestInterpolation(TestInspectionRules):
             self.assertEqual('A2:67:C1:B8:C1:BD',
                              task.node.properties['chassis_mac'])
 
+    @mock.patch.object(base.LOG, 'warning', autospec=True)
+    def test_private_attribute_rejected(self, mock_warning):
+        """Any private attribute in a field is rejected, wherever it is."""
+        inventory = utils.ShallowMaskDict(
+            dict(self.inventory, nested={'password': 'nested_secret'}),
+            sensitive_fields=self.sensitive_fields)
+        cases = [
+            # After an item lookup.
+            '{inventory[nested]._data[password]}',
+            # After a public attribute.
+            '{inventory.copy.__self__._data[bmc_password]}',
+            # In a field nested in the format spec.
+            '{inventory[bmc_address]:{inventory._data[bmc_password]}}',
+        ]
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            for value in cases:
+                result = base.Base.interpolate_variables(
+                    value, task.node, inventory, self.plugin_data)
+                self.assertEqual(value, result, value)
+        self.assertEqual(len(cases), mock_warning.call_count)
+
+    def test_private_item_key_allowed(self):
+        """Only attributes are rejected, not item keys with underscores."""
+        inventory = utils.ShallowMaskDict(
+            dict(self.inventory, _vendor='acme'),
+            sensitive_fields=self.sensitive_fields)
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            result = base.Base.interpolate_variables(
+                '{inventory[_vendor]}', task.node, inventory,
+                self.plugin_data)
+        self.assertEqual('acme', result)
+
 
 class TestValidation(TestInspectionRules):
     def test_unsupported_operator_rejected(self):
