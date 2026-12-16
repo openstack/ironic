@@ -40,7 +40,17 @@ from ironic.objects import base as objects_base
 
 CONF = cfg.CONF
 LOG = logging.getLogger(__name__)
-_DENY_LIST = {'init_host', 'del_host', 'target', 'iter_nodes'}
+
+# Applied to managers that do not define their own RPC_DENY_LIST,
+# such as out-of-tree managers: the reserved endpoint attribute and
+# the lifecycle methods common to every manager, see
+# BaseConductorManager and bug #2173793 for background.
+_DEFAULT_RPC_DENY_LIST = frozenset({
+    'target',
+    'init_host',
+    'del_host',
+    'prepare_host',
+})
 
 
 def _build_method_map(manager):
@@ -50,8 +60,14 @@ def _build_method_map(manager):
     :return: dict with mapping
     """
     result = {}
+    # Manager methods in RPC_DENY_LIST are internal to the manager and
+    # must not be exposed remotely, see BaseConductorManager and bug
+    # #2173793 for background. Managers without a deny list of their
+    # own fall back to the default one.
+    deny_list = getattr(manager, 'RPC_DENY_LIST',
+                        _DEFAULT_RPC_DENY_LIST)
     for method in dir(manager):
-        if method.startswith('_') or method in _DENY_LIST:
+        if method.startswith('_') or method in deny_list:
             continue
         func = getattr(manager, method)
         if not callable(func):
@@ -97,6 +113,8 @@ class EmptyContext:
 
 
 # Our managers don't share a common base class. We need duck typing.
+# An RPC_DENY_LIST attribute is optional: managers without one get
+# the default deny list above.
 class _Manager(Protocol):
     def prepare_host(self) -> None:
         ...

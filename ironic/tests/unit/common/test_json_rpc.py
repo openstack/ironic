@@ -26,7 +26,9 @@ from ironic.common import exception
 from ironic.common.json_rpc import client
 from ironic.common.json_rpc import server
 from ironic.common import wsgi_service
+from ironic.conductor import manager as conductor_manager
 from ironic.conf import json_rpc
+from ironic.networking import manager as networking_manager
 from ironic.tests.base import TestCase
 
 CONF = cfg.CONF
@@ -74,11 +76,38 @@ class FakeManager(object):
     def init_host(self, context):
         assert False, "This should not be exposed"
 
+    def prepare_host(self):
+        assert False, "This should not be exposed"
+
+    def keepalive_halt(self):
+        assert False, "This should not be exposed"
+
     def _private(self, context):
         assert False, "This should not be exposed"
 
+    # Internal methods that must not be exposed over JSON RPC,
+    # see BaseConductorManager.RPC_DENY_LIST for background.
+    RPC_DENY_LIST = frozenset(('init_host', 'prepare_host',
+                               'keepalive_halt'))
+
     # This should not be exposed either
     value = 42
+
+
+class LegacyManager(object):
+    """A manager without RPC_DENY_LIST, the way out-of-tree ones are."""
+
+    def init_host(self, context):
+        assert False, "This should not be exposed"
+
+    def prepare_host(self):
+        assert False, "This should not be exposed"
+
+    def del_host(self):
+        assert False, "This should not be exposed"
+
+    def visible(self, context):
+        return True
 
 
 class FakeSerializer:
@@ -283,7 +312,8 @@ class TestService(TestCase):
                     })
 
     def test_no_deny_methods(self):
-        for name in ('__init__', '_private', 'init_host', 'value'):
+        for name in ('__init__', '_private', 'init_host', 'prepare_host',
+                     'keepalive_halt', 'value'):
             body = self._request(name, {'context': self.ctx})
             self._check(body,
                         error={
@@ -376,6 +406,55 @@ class TestService(TestCase):
         response = request.get_response(wrapped_app)
         self.assertEqual(400, response.status_int)
         self.assertIn(b'nested too deeply', response.body)
+
+
+class TestDenyList(TestCase):
+    """The JSON RPC server must not expose manager-internal methods.
+
+    See bug #2173793 for what can happen when a lifecycle method such
+    as prepare_host gets published over JSON RPC.
+    """
+
+    def test_internal_methods_not_exposed(self):
+        manager = conductor_manager.ConductorManager('fake-host')
+        exposed = server._build_method_map(manager)
+        for name in ('init_host', 'del_host', 'target', 'iter_nodes',
+                     'prepare_host', 'keepalive_halt', 'has_reserved',
+                     'get_online_conductor_count', 'cleanup_stale_conductors',
+                     'manage_node_history', 'get_runbook'):
+            self.assertNotIn(name, exposed)
+
+    def test_rpc_deny_list_not_exposed(self):
+        # Everything the manager denies must stay unpublished, so this
+        # test keeps protecting new entries without further changes.
+        manager = conductor_manager.ConductorManager('fake-host')
+        exposed = server._build_method_map(manager)
+        for name in manager.RPC_DENY_LIST:
+            self.assertNotIn(name, exposed)
+
+    def test_networking_internal_methods_not_exposed(self):
+        # The networking manager runs its own JSON RPC listener and
+        # must keep its lifecycle methods unexposed as well, see the
+        # review of bug #2173793 for background.
+        manager = networking_manager.NetworkingManager('fake-host')
+        exposed = server._build_method_map(manager)
+        for name in ('target', 'init_host', 'prepare_host', 'cleanup'):
+            self.assertNotIn(name, exposed)
+        for name in manager.RPC_DENY_LIST:
+            self.assertNotIn(name, exposed)
+        # The networking RPC API itself must stay exposed.
+        for name in ('update_port', 'reset_port', 'update_lag',
+                     'delete_lag', 'get_switches'):
+            self.assertIn(name, exposed)
+
+    def test_manager_without_deny_list(self):
+        # Managers without RPC_DENY_LIST, such as out-of-tree ones,
+        # must not fail and must keep the default lifecycle methods
+        # unexposed.
+        exposed = server._build_method_map(LegacyManager())
+        for name in ('target', 'init_host', 'prepare_host', 'del_host'):
+            self.assertNotIn(name, exposed)
+        self.assertIn('visible', exposed)
 
 
 class TestServiceTLS(TestCase):

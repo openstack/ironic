@@ -1,0 +1,16 @@
+---
+security:
+  - |
+    Internal lifecycle methods of the conductor manager (such as
+    ``prepare_host``, which clears node reservations, and
+    ``keepalive_halt``, which stops the conductor heartbeat) are no
+    longer exposed over the JSON RPC transport and are no longer
+    dispatched over the oslo.messaging transport. These methods are
+    only intended to be invoked by the conductor service itself during
+    startup and shutdown; calling them remotely could disrupt a running
+    deployment, e.g. by clearing all node locks held by a conductor in
+    the middle of operations. The oslo.messaging restriction is defense
+    in depth: reaching the dispatcher already requires transport
+    credentials. See
+    `bug #2173793 <https://bugs.launchpad.net/ironic/+bug/2173793>`_
+    for details.

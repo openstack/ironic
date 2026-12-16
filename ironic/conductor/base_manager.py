@@ -53,6 +53,29 @@ LOG = log.getLogger(__name__)
 
 class BaseConductorManager(object):
 
+    # A single deny list of methods that are a part of the manager
+    # lifecycle (startup, shutdown, state introspection) and must never
+    # be invoked through any RPC transport: the JSON RPC transport
+    # refuses to publish them, the oslo.messaging transport refuses to
+    # dispatch them. This is defense in depth: the transports are
+    # protected by credentials, but internal methods must not be
+    # remotely invocable regardless. Subclasses are expected to extend
+    # this list with their own internal methods, such as periodic
+    # tasks. See bug #2173793 for background.
+    RPC_DENY_LIST = frozenset({
+        # The oslo.messaging target, a reserved endpoint attribute.
+        'target',
+        # Lifecycle methods, called by the service that runs the
+        # manager, and internal state helpers.
+        'init_host',
+        'del_host',
+        'prepare_host',
+        'keepalive_halt',
+        'iter_nodes',
+        'has_reserved',
+        'get_online_conductor_count',
+    })
+
     def __init__(self, host, topic):
         super(BaseConductorManager, self).__init__()
         if not host:
