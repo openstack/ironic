@@ -918,7 +918,7 @@ class OciImageService(BaseImageService):
             mediaType = artifact_index.get('mediaType') or 'unknown'
             if mediaType == oci_registry.MEDIA_OCI_MANIFEST_V1:
                 LOG.debug('The artifact index for image %s is a single '
-                          'manifest, using its layers')
+                          'manifest, using its layers', image_href)
                 manifests = [artifact_index]
             else:
                 LOG.error('Cannot use image %s: the artifact index of type %s '
