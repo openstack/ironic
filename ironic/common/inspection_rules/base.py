@@ -131,14 +131,18 @@ class Base(object):
                     return val.format(**context)
                 except (AttributeError, KeyError, ValueError, IndexError,
                         TypeError) as e:
-                    if isinstance(e, KeyError):
-                        # Treat missing fields as empty for 'is-empty'.
-                        if op == 'is-empty':
-                            LOG.debug(
-                                "Interpolation failed (missing field) "
-                                "for 'is-empty': %(value)s, returning None",
-                                {'value': val})
-                            return None
+                    # Treat a field that cannot be looked up as empty for
+                    # 'is-empty': one that is missing, or one whose parent
+                    # is missing, null or not a container. A ValueError is
+                    # a malformed placeholder, not a missing field.
+                    if op == 'is-empty' and not isinstance(e, ValueError):
+                        LOG.debug(
+                            "Interpolation failed for 'is-empty', treating "
+                            "as empty: %(value)s: %(error_class)s, "
+                            "%(error)s", {'value': val,
+                                          'error_class': e.__class__.__name__,
+                                          'error': e})
+                        return None
                     LOG.warning(
                         "Interpolation failed: %(value)s: %(error_class)s, "
                         "%(error)s", {'value': val,

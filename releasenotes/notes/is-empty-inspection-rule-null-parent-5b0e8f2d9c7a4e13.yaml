@@ -1,0 +1,11 @@
+---
+fixes:
+  - |
+    Fixes the ``is-empty`` inspection rule operator treating a field as
+    non-empty when its parent is null or not a container, for example
+    ``{inventory[chassis][mac_address]}`` when the inventory has
+    ``chassis: null``. Interpolation used to fail and return the
+    placeholder text, so ``is-empty`` was false and ``!is-empty`` was
+    true, and a rule guarded by ``!is-empty`` could write the literal
+    placeholder into the node. Any field that cannot be looked up is now
+    treated as empty, as a missing field already was.
