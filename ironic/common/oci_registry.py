@@ -272,7 +272,7 @@ class RegistrySessionHelper(object):
             auth = fqdn_dict.get('auth')
         except (AttributeError, KeyError):
             LOG.error('There was an error while looking up authentication '
-                      'for dns name %s. Possible misformatted file?')
+                      'for dns name %s. Possible misformatted file?', fqdn)
             return
 
         return auth
