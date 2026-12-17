@@ -23,8 +23,7 @@
         - ironic-tox-inspection-rules
         - ironic-tox-unit-mysql-migrations
         - ironic-tox-unit-with-driver-libs
-        - ironic-cross-sushy:
-            voting: false
+        - ironic-cross-sushy
         - ironic-tempest-functional-python3
         - ironic-standalone-redfish:
             voting: false
@@ -102,6 +101,7 @@
         - ironic-tox-inspection-rules
         - ironic-tox-unit-mysql-migrations
         - ironic-tox-unit-with-driver-libs
+        - ironic-cross-sushy
         - ironic-tempest-functional-python3
         # NOTE(TheJulia) 20250725 - Disabling ironic-grenade due to
         # https://bugs.launchpad.net/ironic/+bug/2118780
