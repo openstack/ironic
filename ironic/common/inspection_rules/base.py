@@ -10,7 +10,9 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+import _string  # type: ignore[import-not-found]
 import inspect
+import string
 
 from oslo_log import log
 from oslo_log import versionutils
@@ -24,6 +26,23 @@ import ironic.conf
 CONF = ironic.conf.CONF
 LOG = log.getLogger(__name__)
 SENSITIVE_FIELDS = ['password', 'auth_token', 'bmc_password']
+
+
+class _RuleFormatter(string.Formatter):
+    """Formatter for inspection rule fields that refuses private attributes.
+
+    Rejects any field that reads an attribute starting with an underscore,
+    such as ``{inventory._data}``. Item lookups and public attributes are
+    resolved as usual.
+    """
+
+    def get_field(self, field_name, args, kwargs):
+        _first, rest = _string.formatter_field_name_split(field_name)
+        if any(is_attr and name.startswith('_') for is_attr, name in rest):
+            raise AttributeError(
+                _("Private attributes are not allowed in inspection rule "
+                  "fields: %s") % field_name)
+        return super().get_field(field_name, args, kwargs)
 
 
 class Base(object):
@@ -128,7 +147,7 @@ class Base(object):
         def safe_format(val, context, op=None):
             if isinstance(val, str):
                 try:
-                    return val.format(**context)
+                    return _RuleFormatter().format(val, **context)
                 except (AttributeError, KeyError, ValueError, IndexError,
                         TypeError) as e:
                     # Treat a field that cannot be looked up as empty for

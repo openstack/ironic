@@ -1,0 +1,9 @@
+---
+security:
+  - |
+    Inspection rules no longer interpolate replacement fields that read a
+    private attribute, such as ``{inventory._data[bmc_password]}``. These
+    fields bypassed the ``[inspection_rules]mask_secrets`` masking of
+    inventory and plugin data. They are now left as written and a warning
+    is logged. See `bug 2172400
+    <https://bugs.launchpad.net/ironic/+bug/2172400>`_ for details.
