@@ -1338,6 +1338,59 @@ class TestInterpolation(TestInspectionRules):
                 self.plugin_data)
             self.assertEqual(value, result)
 
+    def test_case_conversion(self):
+        """!l and !u convert a replacement field to lower or upper case."""
+        inventory = dict(self.inventory, chassis={'serial': 'Ab12Cd'})
+        loop_context = {'item': 'MiXeD'}
+        cases = [
+            ('{inventory[interfaces][0][mac_address]!u}',
+             '2A:03:9C:53:4E:46'),
+            ('{inventory[chassis][serial]!l}', 'ab12cd'),
+            ('{inventory[chassis][serial]!u}', 'AB12CD'),
+            # Non-string values are converted to a string first.
+            ('{inventory[cpu][count]!u}', '4'),
+            # Conversions combine with a format spec.
+            ('{inventory[chassis][serial]!l:>8}', '  ab12cd'),
+            ('{item!l}-{item!u}', 'mixed-MIXED'),
+            ('{node.driver!u}', 'FAKE-HARDWARE'),
+            # The standard conversions still work.
+            ('{inventory[chassis][serial]!r}', "'Ab12Cd'"),
+        ]
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            for value, expected in cases:
+                result = base.Base.interpolate_variables(
+                    value, task.node, inventory, self.plugin_data,
+                    loop_context)
+                self.assertEqual(expected, result, value)
+
+    @mock.patch.object(base.LOG, 'warning', autospec=True)
+    def test_case_conversion_unknown(self, mock_warning):
+        """An unknown conversion leaves the value unformatted."""
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            for value in ('{inventory[bmc_address]!z}',
+                          '{inventory[bmc_address]!lower}'):
+                result = base.Base.interpolate_variables(
+                    value, task.node, self.inventory, self.plugin_data)
+                self.assertEqual(value, result)
+            self.assertEqual(2, mock_warning.call_count)
+
+    def test_case_conversion_set_attribute(self):
+        """A set-attribute action stores the converted value."""
+        operation = {
+            'op': 'set-attribute',
+            'args': {
+                'path': 'properties/chassis_mac',
+                'value': '{inventory[interfaces][1][mac_address]!u}',
+            },
+        }
+        with task_manager.acquire(self.context, self.node.uuid) as task:
+            action = actions.SetAttributeAction()
+            args = action._process_args(task, operation, self.inventory,
+                                        self.plugin_data)
+            action(task, **args)
+            self.assertEqual('A2:67:C1:B8:C1:BD',
+                             task.node.properties['chassis_mac'])
+
 
 class TestValidation(TestInspectionRules):
     def test_unsupported_operator_rejected(self):
