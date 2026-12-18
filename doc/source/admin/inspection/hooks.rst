@@ -6,6 +6,11 @@ for processing data from inspection. These hooks work with both the ``agent``
 (in-band) and ``redfish`` (out-of-band) inspection interfaces. By configuring
 these hooks, an operator can fully customize the inspection processing phase.
 
+Hooks receive the inspection data unmasked, regardless of
+:oslo.config:option:`inspection_rules.mask_secrets`, and can copy secrets
+into fields that are not masked. Only install hooks you trust. See
+:ref:`inspection-rules-masking`.
+
 For agent inspection, how the data is collected can be configured with
 `inspection collectors
 <https://docs.openstack.org/ironic-python-agent/latest/admin/how_it_works.html#inspection-data>`_.

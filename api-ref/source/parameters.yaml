@@ -1326,9 +1326,10 @@ inspection_rule_priority:
   type: int
 inspection_rule_sensitive:
   description: |
-    Indicates whether the rule contains sensitive information. A sensitive
-    rule will also have the ability to see sensitive fields on inspection
-    data.
+    Indicates whether the rule contains sensitive information. The
+    conditions and actions of a sensitive rule are not returned by the API.
+    If the ``[inspection_rules]mask_secrets`` option is ``sensitive``, a
+    sensitive rule also sees unmasked secrets in the inspection data.
   in: body
   required: false
   type: string

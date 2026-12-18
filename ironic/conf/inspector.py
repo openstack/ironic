@@ -217,8 +217,15 @@ inspection_rule_opts = [
     cfg.StrOpt('mask_secrets',
                default='always',
                choices=['always', 'never', 'sensitive'],
-               help=_("Whether to mask secrets in the node information "
-                      "passed to the rules."))
+               help=_("Whether to mask secrets in the inventory and "
+                      "plugin data passed to inspection rules: 'always' "
+                      "masks them for every rule, 'sensitive' masks them "
+                      "except for rules marked as sensitive, and 'never' "
+                      "does not mask them. This option does not mask the "
+                      "node object, the stored inspection data or the data "
+                      "passed to inspection hooks, and it does not prevent "
+                      "a rule or hook from copying a secret into an "
+                      "unmasked field such as extra."))
 ]
 
 
