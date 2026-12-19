@@ -139,5 +139,5 @@ class ParseEndpointTestCase(TestCase):
         self.assertEqual(80, endpoint.port)
         self.assertEqual({}, endpoint.params)
         self.assertEqual('example.com.', endpoint.hostname)
-        mock_resolve.assert_called_once_with('example.com', 80, mock.ANY,
-                                             socket.IPPROTO_TCP)
+        mock_resolve.assert_called_once_with('example.com', 80,
+                                             proto=socket.IPPROTO_TCP)
