@@ -1,0 +1,9 @@
+---
+fixes:
+  - |
+    The ``redfish-virtual-media`` and ``redfish-https`` boot interfaces no
+    longer power off nodes with ``disable_power_off`` set when preparing or
+    cleaning up the agent ramdisk. Previously deployments, cleaning and
+    rescue of such nodes failed because the conductor refuses to power them
+    off. The boot media is now changed while the node is running, and the
+    subsequent reboot (a warm reset for such nodes) boots it.
