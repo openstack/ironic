@@ -527,6 +527,40 @@ class TestCommonFunctions(db_base.DbTestCase):
     @mock.patch.object(neutron_common, 'update_neutron_port', autospec=True)
     @mock.patch.object(neutron_common, 'wait_for_port_status', autospec=True)
     @mock.patch.object(neutron_common, 'get_client', autospec=True)
+    def test_plug_port_to_tenant_network_with_tbn_binding_params(
+            self, mock_gc, wait_mock_status, mock_update):
+        # Test that params recorded by Trait Based Networking are included
+        # in binding:profile for the port
+        nclient = mock.MagicMock()
+        mock_gc.return_value = nclient
+        self.port.internal_info = {
+            NetType.TENANT.vif_key: self.vif_id,
+            common.TBN_BINDING_PARAMS_KEY: {
+                'qos_policy': 'roce-ingress',
+                'priority_flow_control': True,
+                'storm_control': False}}
+        self.port.save()
+
+        expected_attrs = {
+            'binding:vnic_type': neutron_common.VNIC_BAREMETAL,
+            'binding:host_id': self.node.uuid,
+            'mac_address': self.port.address,
+            'binding:profile': {
+                'local_link_information': [self.port.local_link_connection],
+                'qos_policy': 'roce-ingress',
+                'priority_flow_control': True,
+                'storm_control': False
+            }
+        }
+
+        with task_manager.acquire(self.context, self.node.id) as task:
+            common.plug_port_to_tenant_network(task, self.port)
+            mock_update.assert_called_once_with(
+                task.context, self.vif_id, expected_attrs)
+
+    @mock.patch.object(neutron_common, 'update_neutron_port', autospec=True)
+    @mock.patch.object(neutron_common, 'wait_for_port_status', autospec=True)
+    @mock.patch.object(neutron_common, 'get_client', autospec=True)
     def test_plug_portgroup_to_tenant_network_with_physical_network(
             self, mock_gc, wait_mock_status, mock_update):
         # Test that physical_network is included in binding:profile for
@@ -1161,6 +1195,77 @@ class TestNeutronVifPortIDMixin(db_base.DbTestCase):
 
     @mock.patch.object(common.VIFPortIDMixin, '_save_vif_to_port_like_obj',
                        autospec=True)
+    @mock.patch.object(neutron_common, 'get_client', autospec=True)
+    def test_vif_attach_tbn_records_binding_params(self, mock_client,
+                                                   mock_save):
+        # QoS params from the trait action must be recorded on the port's
+        # internal_info so they can be included in the binding profile
+        # when the VIF is plugged.
+        self.node.set_instance_info('traits', ['CUSTOM_TRAIT_NAME'])
+        self.node.save()
+        self.port.vendor = 'fake_vendor'
+        self.port.internal_info = {}
+        self.port.save()
+
+        contents = ("CUSTOM_TRAIT_NAME:\n"
+                    "  actions:\n"
+                    "    - action: attach_port\n"
+                    "      filter: port.vendor == 'fake_vendor'\n"
+                    "      params:\n"
+                    "        qos_policy: roce-ingress\n"
+                    "        priority_flow_control: true\n"
+                    "        storm_control: false\n")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with tempfile.NamedTemporaryFile(mode='w', dir=tmpdir,
+                                             delete=False) as tmpfile:
+                tmpfile.write(contents)
+            self.config(enable_trait_based_networking=True, group='conductor')
+            self.config(trait_based_networking_config_file=tmpfile.name,
+                        group='conductor')
+
+            with task_manager.acquire(self.context, self.node.id) as task:
+                self.interface.vif_attach(task, {'id': 'fake_vif_id'})
+
+        saved_port = mock_save.call_args[0][0]
+        self.assertEqual(
+            {'qos_policy': 'roce-ingress',
+             'priority_flow_control': True,
+             'storm_control': False},
+            saved_port.internal_info.get(common.TBN_BINDING_PARAMS_KEY))
+
+    @mock.patch.object(common.VIFPortIDMixin, '_save_vif_to_port_like_obj',
+                       autospec=True)
+    @mock.patch.object(neutron_common, 'get_client', autospec=True)
+    def test_vif_attach_tbn_no_params_records_nothing(self, mock_client,
+                                                      mock_save):
+        # A trait action without params must not record anything.
+        self.node.set_instance_info('traits', ['CUSTOM_TRAIT_NAME'])
+        self.node.save()
+        self.port.vendor = 'fake_vendor'
+        self.port.internal_info = {}
+        self.port.save()
+
+        contents = ("CUSTOM_TRAIT_NAME:\n"
+                    "  actions:\n"
+                    "    - action: attach_port\n"
+                    "      filter: port.vendor == 'fake_vendor'\n")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with tempfile.NamedTemporaryFile(mode='w', dir=tmpdir,
+                                             delete=False) as tmpfile:
+                tmpfile.write(contents)
+            self.config(enable_trait_based_networking=True, group='conductor')
+            self.config(trait_based_networking_config_file=tmpfile.name,
+                        group='conductor')
+
+            with task_manager.acquire(self.context, self.node.id) as task:
+                self.interface.vif_attach(task, {'id': 'fake_vif_id'})
+
+        saved_port = mock_save.call_args[0][0]
+        self.assertNotIn(common.TBN_BINDING_PARAMS_KEY,
+                         saved_port.internal_info)
+
+    @mock.patch.object(common.VIFPortIDMixin, '_save_vif_to_port_like_obj',
+                       autospec=True)
     @mock.patch.object(common, 'get_free_port_like_object', autospec=True)
     @mock.patch.object(neutron_common, 'get_client', autospec=True)
     @mock.patch.object(neutron_common, 'update_port_address', autospec=True)
@@ -1661,6 +1766,69 @@ class TestNeutronVifPortIDMixin(db_base.DbTestCase):
             second_port.refresh()
             self.assertEqual(second_port.portgroup_id, saved_pg.id)
 
+    @mock.patch.object(common.VIFPortIDMixin, '_save_vif_to_port_like_obj',
+                       autospec=True)
+    @mock.patch.object(common, 'get_free_port_like_object', autospec=True)
+    @mock.patch.object(neutron_common, 'get_client', autospec=True)
+    @mock.patch.object(neutron_common, 'update_port_address', autospec=True)
+    @mock.patch.object(neutron_common, 'get_physnets_by_port_uuid',
+                       autospec=True)
+    def test_vif_attach_tbn_dynamic_portgroup_binding_params(
+            self, mock_gpbpi, mock_upa, mock_client, mock_gfp, mock_save):
+        # QoS params on a group_and_attach_ports action must be recorded
+        # on the dynamic portgroup for the binding profile.
+        self.node.set_instance_info('traits', ['CUSTOM_TRAIT_NAME'])
+        self.node.save()
+
+        self.port.vendor = 'dynamic'
+        self.port.internal_info = {}
+        self.port.available_for_dynamic_portgroup = True
+        self.port.save()
+
+        second_port = obj_utils.create_test_port(
+                self.context, node_id=self.node.id,
+                uuid=uuidutils.generate_uuid(),
+                address='52:54:00:cf:2d:33',
+                vendor='dynamic',
+                internal_info={},
+                available_for_dynamic_portgroup=True)
+        second_port.save()
+
+        vif_info = {'id': 'fake_vif_id'}
+
+        contents = ("CUSTOM_TRAIT_NAME:\n"
+                    "  actions:\n"
+                    "    - action: group_and_attach_ports\n"
+                    "      filter: port.vendor == 'dynamic' \n"
+                    "      min_count: 2\n"
+                    "      params:\n"
+                    "        mode: 802.3ad\n"
+                    "        qos_policy: roce-ingress\n"
+                    "        priority_flow_control: true\n"
+                    "        storm_control: false\n")
+        self.tmpdir = tempfile.TemporaryDirectory()
+
+        with tempfile.NamedTemporaryFile(mode='w', dir=self.tmpdir.name,
+                                         delete=False) as tmpfile:
+            tmpfile.write(contents)
+            tmpfile.close()
+
+            self.config(enable_trait_based_networking=True, group='conductor')
+            self.config(trait_based_networking_config_file=tmpfile.name,
+                        group='conductor')
+
+            with task_manager.acquire(self.context, self.node.id) as task:
+                self.interface.vif_attach(task, vif_info)
+
+            saved_pg = mock_save.call_args_list[0][0][0]
+            self.assertTrue(saved_pg.name.startswith('tbn_dyn_portgroup_'))
+            self.assertEqual('802.3ad', saved_pg.mode)
+            self.assertEqual(
+                {'qos_policy': 'roce-ingress',
+                 'priority_flow_control': True,
+                 'storm_control': False},
+                saved_pg.internal_info.get(common.TBN_BINDING_PARAMS_KEY))
+
     @mock.patch.object(common.VIFPortIDMixin, '_clear_vif_from_port_like_obj',
                        autospec=True)
     @mock.patch.object(neutron_common, 'unbind_neutron_port', autospec=True)
@@ -1673,6 +1841,26 @@ class TestNeutronVifPortIDMixin(db_base.DbTestCase):
         mock_get.assert_called_once_with(self.interface, task, 'fake_vif_id')
         self.assertTrue(mock_unp.called)
         mock_clear.assert_called_once_with(self.port)
+
+    @mock.patch.object(neutron_common, 'unbind_neutron_port', autospec=True)
+    @mock.patch.object(common.VIFPortIDMixin, '_get_port_like_obj_by_vif_id',
+                       autospec=True)
+    def test_vif_detach_clears_tbn_binding_params(self, mock_get, mock_unp):
+        # Params recorded by Trait Based Networking must not outlive the
+        # VIF attachment.
+        self.port.internal_info = {
+            NetType.TENANT.vif_key: 'fake_vif_id',
+            common.TBN_BINDING_PARAMS_KEY: {
+                'qos_policy': 'roce-ingress',
+                'priority_flow_control': True}}
+        self.port.save()
+        mock_get.return_value = self.port
+        with task_manager.acquire(self.context, self.node.id) as task:
+            self.interface.vif_detach(task, 'fake_vif_id')
+        self.port.refresh()
+        self.assertNotIn(NetType.TENANT.vif_key, self.port.internal_info)
+        self.assertNotIn(common.TBN_BINDING_PARAMS_KEY,
+                         self.port.internal_info)
 
     @mock.patch.object(common.VIFPortIDMixin, '_clear_vif_from_port_like_obj',
                        autospec=True)

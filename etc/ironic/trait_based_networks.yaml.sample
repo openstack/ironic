@@ -31,3 +31,25 @@ CUSTOM_USE_PHYSNET_A_OR_B:
       filter: port.physical_network == 'fabric_a' && network.tags == 'a'
     - action: attach_port
       filter: port.physical_network == 'fabric_b' && network.tags == 'b'
+# Convey switch port QoS settings for RDMA (RoCEv2) networking through the
+# Neutron binding profile; the ML2 mechanism driver (e.g.
+# networking-generic-switch) is responsible for applying them.
+CUSTOM_RDMA_ROCE:
+  actions:
+    - action: attach_port
+      filter: port.category == 'CUSTOM_RDMA' && network.tags == 'rdma'
+      params:
+        qos_policy: roce-ingress
+        priority_flow_control: true
+        storm_control: false
+# The same params can be combined with group_and_attach_ports, where they
+# apply to the dynamic portgroup's VIF.
+CUSTOM_BOND_RDMA_ROCE:
+  actions:
+    - action: group_and_attach_ports
+      filter: port.category == 'CUSTOM_RDMA'
+      min_count: 2
+      params:
+        mode: 802.3ad
+        qos_policy: roce-ingress
+        priority_flow_control: true

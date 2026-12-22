@@ -354,8 +354,18 @@ class FilterExpression(object):
 
 DEFAULT_GROUP_AND_ATTACH_MIN_COUNT: int = 2
 
-# Keys accepted in the params of a group_and_attach_ports action.
-GROUP_AND_ATTACH_PORTS_PARAMS: tuple[str, ...] = ("mode", "properties")
+# Keys accepted in the params of attach_port and attach_portgroup actions.
+# They are conveyed to the ML2 mechanism driver (e.g.
+# networking-generic-switch) through the Neutron binding profile, enabling
+# use cases such as applying switch port QoS settings for RDMA networking.
+ATTACH_PARAMS: tuple[str, ...] = ("qos_policy", "priority_flow_control",
+                                  "storm_control")
+
+# Keys accepted in the params of a group_and_attach_ports action. The
+# attach params are accepted there as well: they apply to the VIF bound
+# for the dynamic portgroup the action creates.
+GROUP_AND_ATTACH_PORTS_PARAMS: tuple[str, ...] = (
+    "mode", "properties", *ATTACH_PARAMS)
 
 # Portgroup modes accepted by group_and_attach_ports. These are the same
 # values allowed for bond_mode in ironic/api/controllers/v1/
@@ -410,6 +420,8 @@ class TraitAction:
                               f"is '{self.min_count}' while max_count is "
                               f"'{self.max_count}'."))
                 return self._validate_params(GROUP_AND_ATTACH_PORTS_PARAMS)
+            case Actions.ATTACH_PORT | Actions.ATTACH_PORTGROUP:
+                return self._validate_params(ATTACH_PARAMS)
             case _:
                 return self._validate_params(())
 
@@ -429,6 +441,17 @@ class TraitAction:
             return (False,
                     _(f"{self.action.value} has unrecognized params: "
                       f"{', '.join(unknown)}. {valid}"))
+        qos_policy = self.params.get('qos_policy')
+        if qos_policy is not None and (
+                not isinstance(qos_policy, str) or not qos_policy.strip()):
+            return (False,
+                    _(f"{self.action.value} qos_policy must be a non-empty "
+                      "string."))
+        for param in ('priority_flow_control', 'storm_control'):
+            value = self.params.get(param)
+            if value is not None and not isinstance(value, bool):
+                return (False,
+                        _(f"{self.action.value} {param} must be a boolean."))
         mode = self.params.get('mode')
         if mode is not None and mode not in PORTGROUP_MODES:
             return (False,

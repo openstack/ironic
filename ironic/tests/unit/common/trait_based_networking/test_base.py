@@ -689,14 +689,80 @@ class TraitBasedNetworkingBaseTestCase(base.TestCase):
         self.assertIn("mapping of string keys to string values", reason)
 
     @data({'mode': '802.3ad'}, {'properties': {'a': 'b'}})
-    def test_trait_action_validate_mode_on_other_action(self, params):
+    def test_trait_action_validate_group_params_on_attach_action(
+            self, params):
         action = tbn.TraitAction(
             "CUSTOM_TRAIT", tbn.Actions.ATTACH_PORT,
             tbn.FilterExpression.parse("port.vendor == 'cogwork'"),
             params=params)
         valid, reason = action.validate()
         self.assertFalse(valid)
-        self.assertIn("does not take any params", reason)
+        self.assertIn("unrecognized params", reason)
+
+    @data(tbn.Actions.ATTACH_PORT, tbn.Actions.ATTACH_PORTGROUP)
+    def test_trait_action_validate_attach_params(self, action_type):
+        action = tbn.TraitAction(
+            "CUSTOM_TRAIT", action_type,
+            tbn.FilterExpression.parse("port.vendor == 'cogwork'"),
+            params={'qos_policy': 'roce-ingress',
+                    'priority_flow_control': True,
+                    'storm_control': False})
+        self.assertEqual((True, ""), action.validate())
+
+    @data(tbn.Actions.ATTACH_PORT, tbn.Actions.ATTACH_PORTGROUP)
+    def test_trait_action_validate_attach_params_partial(self, action_type):
+        action = tbn.TraitAction(
+            "CUSTOM_TRAIT", action_type,
+            tbn.FilterExpression.parse("port.vendor == 'cogwork'"),
+            params={'qos_policy': 'roce-ingress'})
+        self.assertEqual((True, ""), action.validate())
+
+    @data(tbn.Actions.ATTACH_PORT, tbn.Actions.ATTACH_PORTGROUP)
+    def test_trait_action_validate_attach_params_empty(self, action_type):
+        action = tbn.TraitAction(
+            "CUSTOM_TRAIT", action_type,
+            tbn.FilterExpression.parse("port.vendor == 'cogwork'"),
+            params={'priority_flow_control': False})
+        self.assertEqual((True, ""), action.validate())
+
+    @data('', '   ', True, 42)
+    def test_trait_action_validate_bad_qos_policy(self, qos_policy):
+        action = tbn.TraitAction(
+            "CUSTOM_TRAIT", tbn.Actions.ATTACH_PORT,
+            tbn.FilterExpression.parse("port.vendor == 'cogwork'"),
+            params={'qos_policy': qos_policy})
+        valid, reason = action.validate()
+        self.assertFalse(valid)
+        self.assertIn("qos_policy must be a non-empty string", reason)
+
+    @data('priority_flow_control', 'storm_control')
+    def test_trait_action_validate_bad_boolean_param(self, param):
+        action = tbn.TraitAction(
+            "CUSTOM_TRAIT", tbn.Actions.ATTACH_PORTGROUP,
+            tbn.FilterExpression.parse("port.vendor == 'cogwork'"),
+            params={param: 'yes'})
+        valid, reason = action.validate()
+        self.assertFalse(valid)
+        self.assertIn(f"{param} must be a boolean", reason)
+
+    def test_trait_action_validate_attach_params_on_group_action(self):
+        # Attach params are also accepted by group_and_attach_ports, in
+        # any combination with mode and properties.
+        action = tbn.TraitAction(
+            "CUSTOM_TRAIT", tbn.Actions.GROUP_AND_ATTACH_PORTS,
+            tbn.FilterExpression.parse("port.vendor == 'cogwork'"), 2,
+            params={'qos_policy': 'roce-ingress'})
+        self.assertEqual((True, ""), action.validate())
+
+        action = tbn.TraitAction(
+            "CUSTOM_TRAIT", tbn.Actions.GROUP_AND_ATTACH_PORTS,
+            tbn.FilterExpression.parse("port.vendor == 'cogwork'"), 2, 2,
+            params={'mode': '802.3ad',
+                    'properties': {'miimon': '100'},
+                    'qos_policy': 'roce-ingress',
+                    'priority_flow_control': True,
+                    'storm_control': False})
+        self.assertEqual((True, ""), action.validate())
 
     def test_trait_action_validate_unknown_param(self):
         action = tbn.TraitAction(
