@@ -88,9 +88,11 @@ For general release preparation and proposal instructions, see
 Support and retirement
 ======================
 
-A bugfix branch is supported for six months after its creation. Branches that
-have reached end-of-life (EOL) should be tagged and deleted. When creating a
-new bugfix branch, retire the oldest branch as needed.
+A bugfix branch is supported for 12 months after its creation. With one bugfix
+branch cut per OpenStack release cycle, there are usually two supported bugfix
+branches per project. Review branch retirement at each new bugfix branch cut.
+Branches that have reached the end of their 12-month support period should be
+tagged as end-of-life (EOL) and deleted, even if no replacement branch is cut.
 
 Retirement is currently a manual process. Only members of the
 ``ironic-core`` or ``ironic-release`` groups can delete branches. To retire a
