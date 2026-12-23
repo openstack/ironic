@@ -148,7 +148,7 @@ def _parse_endpoint(endpoint, service_type=None):
     addresses = []
     hostname = url.hostname
     try:
-        infos = socket.getaddrinfo(hostname, port, 0, socket.IPPROTO_TCP)
+        infos = socket.getaddrinfo(hostname, port, proto=socket.IPPROTO_TCP)
     except socket.error as exc:
         raise exception.ServiceRegistrationFailure(
             service=service_type,
