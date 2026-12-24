@@ -57,7 +57,7 @@ def do_node_verify(task):
     for step in verify_steps:
         interface = getattr(task.driver, step.get('interface'))
         LOG.info('Executing %(step)s on node %(node)s',
-                 {'step': step, 'node': node.uuid})
+                 {'step': utils.sanitize_steps(step), 'node': node.uuid})
         try:
             interface.execute_verify_step(task, step)
         except Exception as e:

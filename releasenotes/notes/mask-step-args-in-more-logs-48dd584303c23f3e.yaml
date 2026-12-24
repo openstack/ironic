@@ -1,0 +1,8 @@
+---
+security:
+  - |
+    Step arguments are now masked in the remaining log messages that
+    included a whole step: deploy step failures, verify steps, and the
+    agent step status, post-step hook and version mismatch messages. The
+    agent command status that is logged while a step runs is masked too, as
+    its result repeats the step.
