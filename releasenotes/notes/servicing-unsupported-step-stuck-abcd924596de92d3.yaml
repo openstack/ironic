@@ -1,0 +1,11 @@
+---
+fixes:
+  - |
+    Fixes an issue where servicing a node with ``disable_ramdisk`` set and a
+    service step the node does not support (for example a step that the
+    node's interface only exposes as a clean step) left the node stuck in
+    the ``servicing`` state indefinitely, with no ``last_error`` and no
+    node history entry. The node is now moved to ``service failed`` with
+    the validation error recorded in ``last_error``, so it can be recovered
+    through the API. See `bug 2186064
+    <https://bugs.launchpad.net/ironic/+bug/2186064>`_ for details.

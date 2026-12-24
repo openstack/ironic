@@ -249,6 +249,40 @@ class DoNodeServiceTestCase(db_base.DbTestCase):
         mock_prep.assert_called_once_with(mock.ANY, mock.ANY)
         mock_validate.assert_called_once_with(mock.ANY, mock.ANY)
 
+    @mock.patch('ironic.drivers.modules.fake.FakeDeploy.tear_down_service',
+                autospec=True)
+    @mock.patch('ironic.drivers.modules.network.flat.FlatNetwork.validate',
+                autospec=True)
+    @mock.patch('ironic.drivers.modules.fake.FakeDeploy.prepare_service',
+                autospec=True)
+    def test__do_node_service_disable_ramdisk_unsupported_step(
+            self, mock_prep, mock_validate, mock_tear_down):
+        # A step the driver does not support cannot be composed and, with
+        # disable_ramdisk, there is no ramdisk boot to retry against. The
+        # node must go to SERVICEFAIL instead of being left in SERVICING.
+        service_steps = [
+            {'step': 'not_a_real_step', 'interface': 'deploy', 'args': {}}
+        ]
+        tgt_prov_state = states.ACTIVE
+        node = obj_utils.create_test_node(
+            self.context, driver='fake-hardware',
+            provision_state=states.SERVICING,
+            target_provision_state=tgt_prov_state)
+        with task_manager.acquire(
+                self.context, node.uuid, shared=False) as task:
+            servicing.do_node_service(task, service_steps=service_steps,
+                                      disable_ramdisk=True)
+        node.refresh()
+        self.assertEqual(states.SERVICEFAIL, node.provision_state)
+        self.assertEqual(tgt_prov_state, node.target_provision_state)
+        self.assertIn('does not support this service step', node.last_error)
+        self.assertFalse(node.maintenance)
+        self.assertIsNone(node.fault)
+        self.assertEqual({}, node.service_step)
+        mock_prep.assert_not_called()
+        mock_validate.assert_not_called()
+        mock_tear_down.assert_not_called()
+
     @mock.patch('ironic.drivers.modules.network.flat.FlatNetwork.validate',
                 autospec=True)
     @mock.patch('ironic.drivers.modules.fake.FakeDeploy.prepare_service',
