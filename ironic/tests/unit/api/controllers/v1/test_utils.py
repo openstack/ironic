@@ -214,6 +214,17 @@ class TestApiUtils(base.TestCase):
         value = utils.is_path_updated(patch, path)
         self.assertFalse(value)
 
+    def test_is_path_updated_not_first_op(self):
+        patch = [{'path': '/extra/foo', 'op': 'add', 'value': 'bar'},
+                 {'path': '/name', 'op': 'replace', 'value': 'spam'}]
+        self.assertTrue(utils.is_path_updated(patch, '/name'))
+
+    def test_is_path_updated_subpath_not_first_op(self):
+        patch = [{'path': '/name', 'op': 'replace', 'value': 'spam'},
+                 {'path': '/properties/switch_id', 'op': 'add',
+                  'value': 'id'}]
+        self.assertTrue(utils.is_path_updated(patch, '/properties'))
+
     def test_check_for_invalid_fields(self):
         requested = ['field_1', 'field_3']
         supported = ['field_1', 'field_2', 'field_3']
