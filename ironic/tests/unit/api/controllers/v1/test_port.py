@@ -1555,6 +1555,25 @@ class TestPatch(test_api_base.BaseApiTest):
         self.assertEqual(other_node.id, mock_upd.call_args[0][2].node_id)
         self.assertEqual(pg.id, mock_upd.call_args[0][2].portgroup_id)
 
+    def test_replace_portgroup_uuid_not_first_op(self, mock_upd):
+        pg = obj_utils.create_test_portgroup(self.context,
+                                             node_id=self.node.id,
+                                             uuid=uuidutils.generate_uuid(),
+                                             address='bb:bb:bb:bb:bb:bb',
+                                             name='bar')
+        headers = {api_base.Version.string: '1.24'}
+        response = self.patch_json('/ports/%s' % self.port.uuid,
+                                   [{'path': '/extra/foo',
+                                     'value': 'bar',
+                                     'op': 'add'},
+                                    {'path': '/portgroup_uuid',
+                                     'value': pg.uuid,
+                                     'op': 'replace'}],
+                                   headers=headers)
+        self.assertEqual('application/json', response.content_type)
+        self.assertEqual(http_client.OK, response.status_code)
+        self.assertEqual(pg.id, mock_upd.call_args[0][2].portgroup_id)
+
     def test_replace_portgroup_uuid_remove(self, mock_upd):
         pg = obj_utils.create_test_portgroup(self.context,
                                              node_id=self.node.id,
