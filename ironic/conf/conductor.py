@@ -267,7 +267,9 @@ opts = [
                help=_('Number of seconds to wait for power operations to '
                       'complete, i.e., so that a baremetal node is in the '
                       'desired power state. If timed out, the power operation '
-                      'is considered a failure.')),
+                      'is considered a failure. Hardware-specific handling '
+                      'may use a higher timeout when the hardware is known '
+                      'to require it.')),
     cfg.IntOpt('power_failure_recovery_interval',
                min=0, default=300,
                help=_('Interval (in seconds) between checking the power '

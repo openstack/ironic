@@ -54,6 +54,38 @@ TARGET_STATE_MAP = {
     states.SOFT_POWER_OFF: states.POWER_OFF,
 }
 
+ILO7_POWER_ON_TIMEOUT = 150
+
+
+def _get_power_on_timeout(task, system):
+    """Allow additional power-on time for HPE iLO 7 BMCs."""
+    timeout = CONF.conductor.power_state_change_timeout
+    if (timeout >= ILO7_POWER_ON_TIMEOUT
+            or (system.manufacturer or '').strip().lower() != 'hpe'):
+        return timeout
+
+    try:
+        is_ilo7 = any(
+            manager.manager_type == sushy.MANAGER_TYPE_BMC
+            and (manager.model or '').strip().lower() == 'ilo 7'
+            for manager in system.managers or [])
+    except sushy.exceptions.SushyError as exc:
+        # Manager information is optional for normal power operations. Do not
+        # turn a failure to identify the BMC into a power operation failure.
+        LOG.warning('Unable to identify the BMC model for node %(node)s; '
+                    'using the configured power-on timeout: %(error)s',
+                    {'node': task.node.uuid, 'error': exc})
+        return timeout
+
+    if is_ilo7:
+        # iLO 7 firmware integrity checks can delay reporting power on. Allow
+        # enough backoff retries without increasing other BMCs' timeouts.
+        LOG.debug('Using a %(timeout)s second power-on timeout for iLO 7 '
+                  'node %(node)s',
+                  {'timeout': ILO7_POWER_ON_TIMEOUT, 'node': task.node.uuid})
+        return ILO7_POWER_ON_TIMEOUT
+    return timeout
+
 
 def _set_power_state(task, system, power_state, timeout=None):
     """An internal helper to set a power state on the system.
@@ -66,6 +98,9 @@ def _set_power_state(task, system, power_state, timeout=None):
     :raises: RedfishConnectionError when it fails to connect to Redfish
     :raises: RedfishError on an error from the Sushy library
     """
+    target_state = TARGET_STATE_MAP.get(power_state, power_state)
+    if timeout is None and target_state == states.POWER_ON:
+        timeout = _get_power_on_timeout(task, system)
     reset_type = SET_POWER_STATE_MAP.get(power_state)
     # NOTE(jayjahns): Some BMCs (e.g. Dell iDRAC10) transiently reject the
     # "On" reset type with an HTTP 409 ActionParameterValueConflict for a
@@ -91,7 +126,6 @@ def _set_power_state(task, system, power_state, timeout=None):
                 time.sleep(CONF.redfish.power_on_conflict_retry_interval)
                 continue
             raise
-    target_state = TARGET_STATE_MAP.get(power_state, power_state)
     if power_state == states.REBOOT:
         LOG.debug('Waiting 15 seconds to give the node %s a chance to power '
                   'off before checking its power state', task.node.uuid)
