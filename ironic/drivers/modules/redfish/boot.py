@@ -882,6 +882,24 @@ def _image_publisher_settings():
     )
 
 
+def _power_off_unless_disabled(task):
+    """Power off the node before changing its boot media, if allowed.
+
+    Nodes with ``disable_power_off`` must never be powered off. For them the
+    boot device and virtual media are changed while the node is running, and
+    the caller's subsequent reboot (a warm reset for such nodes) boots the
+    new media.
+
+    :param task: A TaskManager instance containing the node to act on.
+    """
+    if task.node.disable_power_off:
+        LOG.debug('Not powering off node %s because disable_power_off is '
+                  'set, the boot media will be changed while it is running',
+                  task.node.uuid)
+        return
+    manager_utils.node_power_action(task, states.POWER_OFF)
+
+
 class RedfishVirtualMediaBoot(base.BootInterface):
     """Virtual media boot interface over Redfish.
 
@@ -1091,7 +1109,7 @@ class RedfishVirtualMediaBoot(base.BootInterface):
             ramdisk_params['ipa-agent-token'] = \
                 node.driver_internal_info['agent_secret_token']
 
-        manager_utils.node_power_action(task, states.POWER_OFF)
+        _power_off_unless_disabled(task)
 
         deploy_nic_mac = deploy_utils.get_single_nic_with_vif_port_id(task)
         if deploy_nic_mac is not None:
@@ -1183,7 +1201,7 @@ class RedfishVirtualMediaBoot(base.BootInterface):
 
         LOG.debug("Cleaning up deploy boot for "
                   "%(node)s", {'node': task.node.uuid})
-        manager_utils.node_power_action(task, states.POWER_OFF)
+        _power_off_unless_disabled(task)
         self._eject_all(task)
 
     def prepare_instance(self, task):
@@ -1537,7 +1555,7 @@ class RedfishHttpsBoot(base.BootInterface):
             ramdisk_params['ipa-agent-token'] = \
                 node.driver_internal_info['agent_secret_token']
 
-        manager_utils.node_power_action(task, states.POWER_OFF)
+        _power_off_unless_disabled(task)
 
         deploy_nic_mac = deploy_utils.get_single_nic_with_vif_port_id(task)
         if deploy_nic_mac is not None:
